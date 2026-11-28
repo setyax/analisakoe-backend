@@ -24,7 +24,7 @@
                             <th style="width: 140px;">Requestor</th>
                             <th>Remarks</th>
                             <th style="width: 105px;">Status</th>
-                            <th style="width: 280px; text-align:center;">Aksi</th>
+                            <th style="width: 260px; text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -36,17 +36,21 @@
                             <td style="overflow:hidden; text-overflow:ellipsis;"
                                 th:text="${requestorNames != null and requestorNames[p.requisitionerId] != null ? requestorNames[p.requisitionerId] : p.requisitionerId}"></td>
                             <td style="overflow:hidden; text-overflow:ellipsis;" th:text="${p.remarks} ?: '—'"></td>
-                            <td><span class="badge" th:style="${p.status == 'DRAFT'} ? 'background:#f59e0b; color:white;' : (${p.status == 'CANCELLED'} ? 'background:#ef4444; color:white;' : 'background:#10b981; color:white;')" th:text="${p.status}"></span></td>
-                            <td style="text-align:center; white-space:nowrap;">
-                                <a th:href="@{/ui/my-requests/{id}/detail(id=${p.id})}" style="background:#3b82f6; color:white; text-decoration:none; padding:3px 7px; font-size:10px;">Detail</a>
-                                <a th:if="${p.status == 'DRAFT'}" th:href="@{/ui/my-requests/{id}/edit(id=${p.id})}" style="background:#f59e0b; color:white; text-decoration:none; padding:3px 7px; font-size:10px;">Edit</a>
-                                <form th:if="${p.status == 'DRAFT'}" th:action="@{/ui/my-requests/{id}/cancel(id=${p.id})}" method="post" style="display:inline-block; margin:0;"
+                            <td class="center">
+                                <span class="badge status-badge"
+                                      th:classappend="${p.status == 'DRAFT'} ? 'status-draft' : (${p.status == 'CANCELLED' or p.status == 'VOID'} ? 'status-cancelled' : (${p.status == 'PO_CREATED'} ? 'status-po-created' : (${p.status == 'CONFIRMED'} ? 'status-confirmed' : 'status-closed')))"
+                                      th:text="${p.status}"></span>
+                            </td>
+                            <td class="row-actions">
+                                <a th:href="@{/ui/my-requests/{id}/detail(id=${p.id})}" class="row-btn row-btn-detail">Detail</a>
+                                <a th:if="${p.status == 'DRAFT'}" th:href="@{/ui/my-requests/{id}/edit(id=${p.id})}" class="row-btn row-btn-edit">Edit</a>
+                                <form th:if="${p.status == 'DRAFT'}" th:action="@{/ui/my-requests/{id}/cancel(id=${p.id})}" method="post" style="margin:0;"
                                       onsubmit="return confirm('Batalkan permintaan ini?')">
-                                    <button type="submit" style="background:#64748b; color:white; border:none; cursor:pointer; padding:3px 7px; font-size:10px; width:auto !important;">Cancel</button>
+                                    <button type="submit" class="row-btn row-btn-cancel">Cancel</button>
                                 </form>
-                                <form th:if="${p.status == 'DRAFT' or p.status == 'CANCELLED'}" th:action="@{/ui/my-requests/{id}/delete(id=${p.id})}" method="post" style="display:inline-block; margin:0;"
+                                <form th:if="${p.status == 'DRAFT' or p.status == 'CANCELLED'}" th:action="@{/ui/my-requests/{id}/delete(id=${p.id})}" method="post" style="margin:0;"
                                       onsubmit="return confirm('Hapus permintaan ini?')">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; cursor:pointer; padding:3px 7px; font-size:10px; width:auto !important;">Hapus</button>
+                                    <button type="submit" class="row-btn row-btn-delete">Hapus</button>
                                 </form>
                             </td>
                         </tr>

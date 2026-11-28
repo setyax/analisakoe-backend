@@ -173,6 +173,82 @@
 .erp-table td.center {
     text-align: center;
 }
+/* STATUS BADGE & ROW ACTIONS */
+.erp-table .status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 84px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+}
+.erp-table .status-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.erp-table .status-draft {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+}
+.erp-table .status-confirmed {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+}
+.erp-table .status-po-created {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #86efac;
+}
+.erp-table .status-cancelled,
+.erp-table .status-void {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+.erp-table .status-closed {
+    background: #e5e7eb;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+.erp-table .row-actions {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+    align-items: center;
+    white-space: nowrap;
+}
+.row-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.row-btn:hover { filter: brightness(.96); }
+.row-btn-detail { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.row-btn-edit { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.row-btn-cancel { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.row-btn-delete { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 /* Status Icons */
 .status-icon {
     font-weight: bold;
