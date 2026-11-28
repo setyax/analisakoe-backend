@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <h3 style="margin:0;">[Purchasing] Detail Request — <span th:text="${pr.docNo}"></span></h3>
+                    <a th:href="@{/ui/my-requests}" class="erp-btn-sm" style="text-decoration:none;">← Kembali</a>
+                </div>
+
+                <div class="erp-form-grid" style="margin-bottom:20px;">
+                    <label>Tanggal:</label>
+                    <div th:text="${#temporals.format(pr.docDate, 'dd-MM-yyyy')}"></div>
+                    <label>Doc No:</label>
+                    <div th:text="${pr.docNo}"></div>
+                    <label>Requestor:</label>
+                    <div th:text="${requestorName != null ? requestorName : pr.requisitionerId}"></div>
+                    <label>Remarks:</label>
+                    <div th:text="${pr.remarks} ?: '—'"></div>
+                    <label>Status:</label>
+                    <div><span class="badge" th:text="${pr.status}"></span></div>
+                </div>
+
+                <table class="erp-table" style="width:100%; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:#1e293b; color:white; text-align:left;">
+                            <th style="padding:10px; width:40px; text-align:center;">No</th>
+                            <th style="padding:10px;">Item</th>
+                            <th style="padding:10px; width:80px;">UOM</th>
+                            <th style="padding:10px; width:90px; text-align:right;">Qty</th>
+                            <th style="padding:10px;">Keterangan</th>
+                            <th style="padding:10px; width:120px;">Tgl Butuh</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:if="${lines.isEmpty()}">
+                            <td colspan="6" style="padding:16px; text-align:center;">Tidak ada item.</td>
+                        </tr>
+                        <tr th:each="line, iter : ${lines}" style="border-bottom:1px solid #eee;">
+                            <td style="padding:10px; text-align:center;" th:text="${iter.count}"></td>
+                            <td style="padding:10px;" th:text="${line[0]}"></td>
+                            <td style="padding:10px;" th:text="${line[1]}"></td>
+                            <td style="padding:10px; text-align:right;" th:text="${line[2]}"></td>
+                            <td style="padding:10px;" th:text="${line[3]} ?: '-'"></td>
+                            <td style="padding:10px;" th:text="${line[4]}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

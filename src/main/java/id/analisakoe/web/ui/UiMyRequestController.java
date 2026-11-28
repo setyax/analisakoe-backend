@@ -11,6 +11,8 @@ import id.analisakoe.md.repository.UomRepository;
 import id.analisakoe.pur.entity.PurchaseRequestHdr;
 import id.analisakoe.pur.repository.PurchaseRequestRepository;
 import id.analisakoe.pur.service.PurchasingService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
@@ -21,7 +23,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/ui/my-requests")
@@ -34,6 +38,9 @@ public class UiMyRequestController {
     private final ItemRepository itemRepo;
     private final UomRepository uomRepo;
     private final ContextService context;
+
+    @PersistenceContext
+    private EntityManager em;
 
     public UiMyRequestController(PurchasingService service, PurchaseRequestRepository prRepo, AppUserRepository userRepo,
                                  MenuService menuService, ItemRepository itemRepo, UomRepository uomRepo,
@@ -54,6 +61,18 @@ public class UiMyRequestController {
         return userRepo.findById(sessionUser.getUserId()).orElseThrow();
     }
 
+    private Map<Long, String> requestorNames() {
+        Map<Long, String> result = new HashMap<>();
+        List<Object[]> employees = em.createNativeQuery(
+                "SELECT id, name FROM hr.employee WHERE tenant_id = :tenantId AND company_id = :compId")
+            .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+            .getResultList();
+        for (Object[] row : employees) {
+            result.put(((Number) row[0]).longValue(), String.valueOf(row[1]));
+        }
+        return result;
+    }
+
     @GetMapping
     public String list(HttpSession session, Model model) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
@@ -69,8 +88,43 @@ public class UiMyRequestController {
                 context.tenantId(), context.companyId(), appUser.getEmployeeId(), PageRequest.of(0, 50)).getContent();
         }
         model.addAttribute("requests", myRequests);
-        
+
+        model.addAttribute("requestorNames", requestorNames());
+
         return "ui/my_requests/list";
+    }
+
+    /** Detail read-only untuk semua status request. */
+    @GetMapping("/{id}/detail")
+    public String detail(@PathVariable Long id, HttpSession session, Model model, RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        AppUser appUser = getLoggedInUser(session);
+        try {
+            var pr = ownedPr(id);
+            if (appUser.getEmployeeId() == null || !pr.getRequisitionerId().equals(appUser.getEmployeeId()))
+                throw new IllegalArgumentException("Request ini bukan milik Anda.");
+
+            model.addAttribute("user", user);
+            model.addAttribute("pageTitle", "Detail Request");
+            model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
+            model.addAttribute("pr", pr);
+            model.addAttribute("requestorName", requestorNames().get(pr.getRequisitionerId()));
+
+            List<Object[]> lines = em.createNativeQuery(
+                    "SELECT COALESCE(i.code,'-') || ' - ' || COALESCE(i.name,''), " +
+                    "COALESCE(u.code,'-'), d.qty, COALESCE(d.short_text,''), " +
+                    "COALESCE(to_char(d.delivery_date, 'DD-MM-YYYY'), '-') " +
+                    "FROM pur.purchase_request_dtl d " +
+                    "LEFT JOIN md.item i ON i.id = d.item_id " +
+                    "LEFT JOIN md.uom u ON u.id = d.uom_id " +
+                    "WHERE d.header_id = :id ORDER BY d.id")
+                .setParameter("id", id).getResultList();
+            model.addAttribute("lines", lines);
+            return "ui/my_requests/detail";
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", e.getMessage());
+            return "redirect:/ui/my-requests";
+        }
     }
 
     @GetMapping("/new")
