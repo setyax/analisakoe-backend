@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -19,7 +19,7 @@
                 <div th:if="${success}" style="background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${success}"></div>
                 <div th:if="${error}" style="background:#fee2e2; border:1px solid #dc2626; color:#7f1d1d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${error}"></div>
 
-                <table class="erp-table" style="width: 100%; border-collapse: collapse;">
+                <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="background:#1e293b; color:white; text-align:left;">
                             <th style="padding:12px;">NO. DOKUMEN</th>
@@ -49,11 +49,11 @@
                                 </a>
                                 
                                 <!-- TOMBOL HAPUS (Hanya DRAFT) -->
-                                <form th:if="${r[5] == 'DRAFT'}" 
+                                <form data-ui-mutate th:if="${r[5] == 'DRAFT'}" 
                                       th:action="@{/ui/purchasing/returns/{id}/delete(id=${r[0]})}" 
                                       method="post" style="display:inline-block; margin:2px;" 
                                       onsubmit="return confirm('Yakin hapus retur ini?');">
-                                    <button type="submit" 
+                                    <button data-ui-mutate type="submit" 
                                             style="background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">
                                         🗑️ Hapus
                                     </button>

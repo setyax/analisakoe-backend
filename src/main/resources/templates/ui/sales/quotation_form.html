@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
                 <h3 style="margin-top:0; margin-bottom:20px;">[F0101] New Sales Quotation (SPH)</h3>
 
-                <form th:action="@{/ui/sales/quotations}" method="post">
+                <form data-ui-mutate th:action="@{/ui/sales/quotations}" method="post">
                     <div style="display:grid; grid-template-columns:150px 1fr 150px 1fr; gap:15px; align-items:center; margin-bottom:25px; background:#f8fafc; padding:20px; border-radius:8px; border:1px solid #e2e8f0;">
                         <label style="font-weight:600;">Tanggal SPH:</label>
                         <input type="date" name="docDate" th:value="${today}" required style="padding:10px; border:1px solid #ddd; border-radius:4px;">
@@ -107,7 +107,7 @@
                     </div>
 
                     <div style="text-align:right; border-top:1px solid #eee; padding-top:20px;">
-                        <button type="submit" style="padding:10px 30px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">💾 Save Quotation</button>
+                        <button data-ui-mutate type="submit" style="padding:10px 30px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">💾 Save Quotation</button>
                         <a th:href="@{/ui/sales/quotations}" style="padding:10px 30px; background:#64748b; color:white; border-radius:4px; text-decoration:none; font-weight:bold; margin-left:10px;">Cancel</a>
                     </div>
                 </form>

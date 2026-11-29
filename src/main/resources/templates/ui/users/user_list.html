@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -16,7 +16,7 @@
                 <div th:if="${success}" style="background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${success}"></div>
                 <div th:if="${error}" style="background:#fee2e2; border:1px solid #dc2626; color:#7f1d1d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${error}"></div>
 
-                <table class="erp-table" style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse; table-layout: fixed;">
                     <thead>
                         <tr style="background:#1e293b; color:white; text-align:left;">
                             <th style="padding:8px 10px; width:40px;">ID</th>
@@ -38,9 +38,9 @@
                             <td style="padding:7px 10px; overflow:hidden; text-overflow:ellipsis;" th:text="${u[5] != null ? u[5] : '-'}"></td>
                             <td style="padding:5px 4px; text-align:center; white-space:nowrap;">
                                 <a th:href="@{/ui/users/{id}/edit(id=${u[0]})}" style="background:#f59e0b; color:white; text-decoration:none; padding:3px 7px; border-radius:4px; font-size:10px; font-weight:bold; display:inline-block; margin-right:2px;">Edit</a>
-                                <form th:if="${u[0] != session.user.id}" th:action="@{/ui/users/{id}/delete(id=${u[0]})}" method="post" style="display:inline-block; margin:0;"
+                                <form data-ui-mutate th:if="${u[0] != session.user.id}" th:action="@{/ui/users/{id}/delete(id=${u[0]})}" method="post" style="display:inline-block; margin:0;"
                                       onsubmit="return confirm('Hapus user ini beserta role, company, dan session-nya?')">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; padding:3px 7px; border-radius:4px; font-size:10px; font-weight:bold; cursor:pointer; width:auto !important;">Hapus</button>
+                                    <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:3px 7px; border-radius:4px; font-size:10px; font-weight:bold; cursor:pointer; width:auto !important;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

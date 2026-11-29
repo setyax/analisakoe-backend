@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -13,7 +13,7 @@
 
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
-                <form th:action="${isNew} ? @{/ui/exchange-rates} : @{/ui/exchange-rates/{id}(id=${xrate.id})}"
+                <form data-ui-mutate th:action="${isNew} ? @{/ui/exchange-rates} : @{/ui/exchange-rates/{id}(id=${xrate.id})}"
                       method="post">
                     <div class="erp-form-grid">
                         <label>Dari Mata Uang:</label>
@@ -45,7 +45,7 @@
                     </div>
 
                     <div style="margin-top:20px; border-top:1px solid #a0a0a0; padding-top:10px; display:flex; gap:6px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding:5px 20px;"
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding:5px 20px;"
                                 th:text="${isNew} ? 'Save' : 'Update'">Save</button>
                         <a th:href="@{/ui/exchange-rates}" class="erp-btn"
                            style="text-decoration:none; display:inline-block;">Cancel</a>

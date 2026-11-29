@@ -59,13 +59,13 @@
                 <td>
                     <div class="actions">
                         <a class="btn secondary" th:href="@{/ui/purchasing/rfq/approval-matrix/{id}/edit(id=${m.id})}">Ubah</a>
-                        <form class="inline" method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/{id}/toggle(id=${m.id})}">
+                        <form data-ui-mutate class="inline" method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/{id}/toggle(id=${m.id})}">
                             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button class="btn" th:classappend="${m.isActive} ? ' danger' : ' success'" type="submit" th:text="${m.isActive} ? 'Nonaktifkan' : 'Aktifkan'"></button>
+                            <button data-ui-mutate class="btn" th:classappend="${m.isActive} ? ' danger' : ' success'" type="submit" th:text="${m.isActive} ? 'Nonaktifkan' : 'Aktifkan'"></button>
                         </form>
-                        <form class="inline" method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/{id}/delete(id=${m.id})}" onsubmit="return confirm('Hapus matrix ini secara permanen? Data yang sudah dipakai tidak dapat dihapus.');">
+                        <form data-ui-mutate class="inline" method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/{id}/delete(id=${m.id})}" onsubmit="return confirm('Hapus matrix ini secara permanen? Data yang sudah dipakai tidak dapat dihapus.');">
                             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button class="btn danger" type="submit">Hapus</button>
+                            <button data-ui-mutate class="btn danger" type="submit">Hapus</button>
                         </form>
                     </div>
                 </td>

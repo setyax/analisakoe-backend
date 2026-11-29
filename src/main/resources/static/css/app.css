@@ -174,12 +174,9 @@ body {
     font-size: 13px !important;
 }
 
-/* 2. Persempit sidebar & kurangi padding */
-.app-layout {
-    grid-template-columns: 200px 1fr !important;
-}
+/* 2. Sidebar & padding — layout dipusatkan di ui-components.css */
 .app-sidebar {
-    padding: 0.5rem !important;
+    padding: 0.5rem;
 }
 .app-sidebar .brand {
     padding-bottom: 0.5rem;
@@ -292,11 +289,7 @@ html, body {
 /* =========================================
    SIDEBAR READABILITY IMPROVEMENTS
    ========================================= */
-/* Background sidebar dibuat lebih gelap agar teks putih lebih menonjol */
-.app-sidebar {
-    background-color: #111827 !important; 
-    border-right: 1px solid #374151;
-}
+/* Warna sidebar didefinisikan sekali di ui-components.css (--erp-sidebar). */
 
 /* Ukuran font dasar menu */
 .app-sidebar nav {

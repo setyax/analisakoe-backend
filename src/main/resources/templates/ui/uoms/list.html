@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -21,12 +21,12 @@
 
                 <form th:action="@{/ui/uoms}" method="get" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px 0;">
                     <input type="search" name="q" th:value="${q}" placeholder="Search UOM name..." aria-label="Search UOM name" style="max-width:320px; margin:0;">
-                    <button type="submit" class="erp-btn erp-btn-primary">Search</button>
+                    <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary">Search</button>
                     <a th:href="@{/ui/uoms}" class="erp-btn" style="background:#e2e8f0; color:#334155; text-decoration:none;">Reset</a>
                 </form>
 
                 <div style="overflow-x:auto;">
-                    <table class="erp-table">
+                    <table data-erp-list class="erp-table">
                         <thead>
                         <tr>
                             <th style="width:180px;">UOM Code</th>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -14,7 +14,7 @@
                 <article>
                     <h2 th:text="${pageTitle}">Item Master</h2>
 
-                    <form th:action="${isNew} ? @{/ui/items} : @{'/ui/items/' + ${item.id}}" method="post">
+                    <form data-ui-mutate th:action="${isNew} ? @{/ui/items} : @{'/ui/items/' + ${item.id}}" method="post">
                         <h3>Basic Information</h3>
                         <div class="grid">
                             <label>Item Code
@@ -131,7 +131,7 @@
                         </div>
 
                         <div style="display:flex; gap:.5rem; margin-top:1.25rem; flex-wrap:wrap;">
-                            <button type="submit" th:text="${isNew} ? 'Simpan' : 'Update'">Simpan</button>
+                            <button data-ui-mutate type="submit" th:text="${isNew} ? 'Simpan' : 'Update'">Simpan</button>
                             <a th:href="@{/ui/items}" role="button" class="secondary">Batal</a>
                         </div>
                     </form>

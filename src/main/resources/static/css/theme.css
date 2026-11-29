@@ -1,0 +1,11 @@
+/* Kompatibilitas untuk 3 halaman Purchase Order lama yang masih memuat theme.css.
+   Theme kanonik ada di erp-style.css + ui-components.css. */
+@import url('erp-style.css');
+@import url('ui-components.css');
+
+:root {
+    --po-accent: #2563eb;
+    --po-border: #cbd5e1;
+}
+
+body { background: #f1f5f9; }

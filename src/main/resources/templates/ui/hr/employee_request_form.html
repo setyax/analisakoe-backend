@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -11,7 +11,7 @@
                 <h3 style="margin-top:0; margin-bottom:10px;"
                     th:text="${req != null ? '[HR & GA] Edit Employee Request — ' + req.docNo : '[HR & GA] New Employee Request'}"></h3>
 
-                <form th:action="@{/ui/hr/employee-requests/save}" method="post" id="requestForm">
+                <form data-ui-mutate th:action="@{/ui/hr/employee-requests/save}" method="post" id="requestForm">
                     <input type="hidden" name="id" th:if="${req != null}" th:value="${req.id}"/>
                     <div class="erp-form-grid">
                         <label>Tanggal Request:</label>
@@ -58,7 +58,7 @@
                     </div>
 
                     <div style="margin-top:20px; border-top:1px solid #a0a0a0; padding-top:15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding:8px 30px; font-weight:bold;">Simpan</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding:8px 30px; font-weight:bold;">Simpan</button>
                         <a th:href="@{/ui/hr/employee-requests}" class="erp-btn" style="text-decoration:none; display:inline-block; padding:8px 20px; margin-left:10px;">Batal</a>
                     </div>
                 </form>

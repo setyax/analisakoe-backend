@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -25,7 +25,7 @@
 
                 <!-- FORM INPUT HARGA -->
                 <h4 style="color:#1e293b;">Input Harga Penawaran Supplier</h4>
-                <form th:if="${rfqStatus == 'DRAFT' or rfqStatus == 'QUOTED'}" th:action="@{/ui/purchasing/rfq/{id}/response(id=${rfqId})}" method="post">
+                <form data-ui-mutate th:if="${rfqStatus == 'DRAFT' or rfqStatus == 'QUOTED'}" th:action="@{/ui/purchasing/rfq/{id}/response(id=${rfqId})}" method="post">
                     <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:4px; margin-bottom:15px;">
                         <table style="width:100%; border-collapse:collapse; font-size:12px; min-width:800px;">
                             <thead>
@@ -57,7 +57,7 @@
                         </table>
                     </div>
 
-                    <button type="submit" style="background:#2563eb; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:disabled="${rfqStatus == 'CLOSED' or rfqStatus == 'VOID'}">
+                    <button data-ui-mutate type="submit" style="background:#2563eb; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:disabled="${rfqStatus == 'CLOSED' or rfqStatus == 'VOID'}">
                         💾 Simpan Harga
                     </button>
                 </form>
@@ -69,7 +69,7 @@
                     <!-- STEP 1: QUOTED — Pilih Winner & Submit -->
                     <div th:if="${rfqStatus == 'QUOTED'}">
                         <h4 style="color:#1e3a8a;">🎯 Pilih Supplier Pemenang & Ajukan Approval</h4>
-                        <form th:action="@{/ui/purchasing/rfq/{id}/submit(id=${rfqId})}" method="post"
+                        <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/submit(id=${rfqId})}" method="post"
                               onsubmit="return confirm('Ajukan RFQ ini untuk approval?');">
                             <div style="background:#eff6ff; padding:15px; border-radius:6px; margin-bottom:15px; display:flex; gap:15px; align-items:flex-end;">
                                 <div style="flex:1;">
@@ -90,7 +90,7 @@
         📊 Lihat Comparison
     </a>
 </div>
-                                <button type="submit" style="background:#f59e0b; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                                <button data-ui-mutate type="submit" style="background:#f59e0b; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                                     📤 Submit for Approval
                                 </button>
                             </div>
@@ -107,15 +107,15 @@
                                 Menunggu: <strong th:text="${requiredRole}"></strong>
                             </span>
                         </div>
-                        <form th:action="@{/ui/purchasing/rfq/{id}/approve(id=${rfqId})}" method="post" style="display:inline-block; margin-right:10px;">
+                        <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/approve(id=${rfqId})}" method="post" style="display:inline-block; margin-right:10px;">
                             <input type="text" name="remarks" placeholder="Remarks (opsional)" style="padding:8px; border:1px solid #ddd; border-radius:4px; margin-right:8px;">
-                            <button type="submit" style="background:#10b981; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Setujui?');">
+                            <button data-ui-mutate type="submit" style="background:#10b981; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Setujui?');">
                                 ✅ Approve
                             </button>
                         </form>
-                        <form th:action="@{/ui/purchasing/rfq/{id}/reject(id=${rfqId})}" method="post" style="display:inline-block;">
+                        <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/reject(id=${rfqId})}" method="post" style="display:inline-block;">
                             <input type="text" name="remarks" placeholder="Alasan reject" required style="padding:8px; border:1px solid #ddd; border-radius:4px; margin-right:8px;">
-                            <button type="submit" style="background:#dc2626; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Tolak RFQ ini?');">
+                            <button data-ui-mutate type="submit" style="background:#dc2626; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Tolak RFQ ini?');">
                                 ❌ Reject
                             </button>
                         </form>
@@ -127,10 +127,10 @@
                             <strong style="color:#047857;">✅ RFQ FULLY APPROVED</strong><br>
                             <span style="font-size:13px;">Semua level approval sudah setuju. Silakan convert ke PO.</span>
                         </div>
-                        <form th:action="@{/ui/purchasing/rfq/{id}/convert-to-po(id=${rfqId})}" method="post" onsubmit="return confirm('Convert ke PO?');">
+                        <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/convert-to-po(id=${rfqId})}" method="post" onsubmit="return confirm('Convert ke PO?');">
                             <input type="hidden" name="winningSupplierId" th:value="${recommendedSupplierId}">
                             <input type="hidden" name="poDate" th:value="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
-                            <button type="submit" style="background:#059669; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                            <button data-ui-mutate type="submit" style="background:#059669; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                                 🎯 Convert ke PO
                             </button>
                         </form>
@@ -176,13 +176,13 @@
                             <span style="font-size:12px; color:#b45309;">Dokumen ini terkunci sementara. Hubungi Manager untuk melakukan approval.</span>
                         </div>
                         <div style="display:flex; gap:10px;">
-                            <form th:action="@{/ui/purchasing/rfq/{id}/approve(id=${rfqId})}" method="post" onsubmit="return confirm('Setujui RFQ ini?');">
-                                <button type="submit" style="background:#10b981; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                            <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/approve(id=${rfqId})}" method="post" onsubmit="return confirm('Setujui RFQ ini?');">
+                                <button data-ui-mutate type="submit" style="background:#10b981; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                                     ✅ Approve (Setujui)
                                 </button>
                             </form>
-                            <form th:action="@{/ui/purchasing/rfq/{id}/reject(id=${rfqId})}" method="post" onsubmit="return confirm('Tolak RFQ ini? Status akan kembali ke QUOTED.');">
-                                <button type="submit" style="background:#dc2626; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                            <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/reject(id=${rfqId})}" method="post" onsubmit="return confirm('Tolak RFQ ini? Status akan kembali ke QUOTED.');">
+                                <button data-ui-mutate type="submit" style="background:#dc2626; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                                     ❌ Reject (Tolak)
                                 </button>
                             </form>
@@ -194,7 +194,7 @@
                 <!-- COMPARE & CONVERT TO PO -->
                 <div th:if="${rfqStatus == 'APPROVED'}" style="..."><h4 style="color:#1e3a8a;">🏆 Pilih Supplier Pemenang & Convert ke PO</h4>
                     <h4 style="color:#1e3a8a;">🏆 Pilih Supplier Pemenang & Convert ke PO</h4>
-                    <form th:action="@{/ui/purchasing/rfq/{id}/convert-to-po(id=${rfqId})}" method="post" onsubmit="return confirm('Convert ke PO? Pastikan supplier pemenang sudah benar.');">
+                    <form data-ui-mutate th:action="@{/ui/purchasing/rfq/{id}/convert-to-po(id=${rfqId})}" method="post" onsubmit="return confirm('Convert ke PO? Pastikan supplier pemenang sudah benar.');">
                         <div style="background:#eff6ff; padding:15px; border-radius:6px; margin-bottom:15px; display:flex; gap:15px; align-items:flex-end;">
                             <div style="flex:1;">
                                 <label style="font-weight:600; display:block; margin-bottom:5px;">Supplier Pemenang:</label>
@@ -207,7 +207,7 @@
                                 <label style="font-weight:600; display:block; margin-bottom:5px;">Tanggal PO:</label>
                                 <input type="date" name="poDate" th:value="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}" required style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px;">
                             </div>
-                            <button type="submit" style="background:#059669; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                            <button data-ui-mutate type="submit" style="background:#059669; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                                 🎯 Convert ke PO
                             </button>
                         </div>

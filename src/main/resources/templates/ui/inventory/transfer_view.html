@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -32,8 +32,8 @@
                 </table>
 
                 <div style="margin-top:20px;">
-                    <form th:if="${trf.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/confirm(id=${trf.id})}" method="post" style="display:inline;">
-                        <button type="submit" class="erp-btn erp-btn-primary" onclick="return confirm('Confirm Transfer? Stok akan dipindahkan.')">Confirm</button>
+                    <form data-ui-mutate th:if="${trf.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/confirm(id=${trf.id})}" method="post" style="display:inline;">
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" onclick="return confirm('Confirm Transfer? Stok akan dipindahkan.')">Confirm</button>
                     </form>
                     <a th:href="@{/ui/inventory/transfers}" class="erp-btn" style="text-decoration:none;">Close</a>
                 </div>

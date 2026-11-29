@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -31,7 +31,7 @@
 
                 <h4 style="margin-top:20px;">Rincian Barang Diterima</h4>
 
-                <form th:if="${grn.status == 'DRAFT'}"
+                <form data-ui-mutate th:if="${grn.status == 'DRAFT'}"
                       th:action="@{/ui/purchasing/grn/{id}/update-qty(id=${grn.id})}" method="post">
                     <table class="erp-table">
                         <thead>
@@ -57,7 +57,7 @@
                         </tbody>
                     </table>
                     <div style="margin-top:10px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding:8px 20px;"
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding:8px 20px;"
                                 onclick="return confirm('Update qty GRN?')">Update Qty</button>
                     </div>
                 </form>
@@ -82,14 +82,14 @@
                 </table>
 
                 <div style="margin-top: 20px;">
-                    <form th:if="${grn.status == 'DRAFT'}"
+                    <form data-ui-mutate th:if="${grn.status == 'DRAFT'}"
                           th:action="@{/ui/purchasing/grn/{id}/confirm(id=${grn.id})}" method="post" style="display:inline;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 20px;"
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 20px;"
                                 onclick="return confirm('Confirm GRN? Stok inventory akan bertambah dan qty tidak bisa diubah lagi.')">Confirm</button>
                     </form>
-                    <form th:if="${grn.status == 'CONFIRMED'}"
+                    <form data-ui-mutate th:if="${grn.status == 'CONFIRMED'}"
                           th:action="@{/ui/purchasing/grn/{id}/unconfirm(id=${grn.id})}" method="post" style="display:inline;">
-                        <button type="submit" class="erp-btn" style="padding: 8px 20px;"
+                        <button data-ui-mutate type="submit" class="erp-btn" style="padding: 8px 20px;"
                                 onclick="return confirm('Unconfirm GRN? Stok akan dikurangi kembali.')">Unconfirm</button>
                     </form>
                                         <a th:if="${grn.status == 'CONFIRMED'}"

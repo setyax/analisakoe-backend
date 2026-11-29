@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -19,7 +19,7 @@
                 <div th:if="${success}" style="background:#dcfce7; border:1px solid #16a34a; color:#14532d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${success}"></div>
                 <div th:if="${error}" style="background:#fee2e2; border:1px solid #dc2626; color:#7f1d1d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${error}"></div>
 
-                <table class="erp-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">
                     <thead>
                         <tr style="background-color:#1e293b; color:white; text-align:left;">
                             <th style="padding: 12px; border-bottom: 1px solid #e2e8f0;">COMPANY</th>
@@ -50,8 +50,8 @@
                                 <a th:href="@{/ui/hr/employees/{id}/edit(id=${emp.id})}" style="background:#f59e0b; color:white; text-decoration:none; padding:5px 10px; border-radius:4px; font-size:12px; font-weight:bold; display:inline-block; margin-right: 3px;">Edit</a>
                                 
                                 <!-- TOMBOL HAPUS -->
-                                <form th:action="@{/ui/hr/employees/{id}/delete(id=${emp.id})}" method="post" style="display:inline-block; margin:0;" onsubmit="return confirm('Yakin hapus karyawan ini?');">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">Hapus</button>
+                                <form data-ui-mutate th:action="@{/ui/hr/employees/{id}/delete(id=${emp.id})}" method="post" style="display:inline-block; margin:0;" onsubmit="return confirm('Yakin hapus karyawan ini?');">
+                                    <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">Hapus</button>
                                 </form>
                                 
                             </td>

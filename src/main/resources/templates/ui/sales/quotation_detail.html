@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -68,29 +68,29 @@
                        style="background:#0ea5e9; color:white; padding:8px 20px; border-radius:4px; text-decoration:none; font-weight:bold;">🖨️ Print SPH</a>
 
                     <!-- SEND -->
-                    <form th:if="${qStatus == 'DRAFT'}" th:action="@{/ui/sales/quotations/{id}/send(id=${quotationId})}" method="post" style="display:inline;">
-                        <button type="submit" style="background:#3b82f6; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Tandai sebagai sudah dikirim ke customer?');">
+                    <form data-ui-mutate th:if="${qStatus == 'DRAFT'}" th:action="@{/ui/sales/quotations/{id}/send(id=${quotationId})}" method="post" style="display:inline;">
+                        <button data-ui-mutate type="submit" style="background:#3b82f6; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Tandai sebagai sudah dikirim ke customer?');">
                             📤 Send to Customer
                         </button>
                     </form>
 
                     <!-- ACCEPT -->
-                    <form th:if="${qStatus == 'SENT'}" th:action="@{/ui/sales/quotations/{id}/accept(id=${quotationId})}" method="post" style="display:inline;">
-                        <button type="submit" style="background:#10b981; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Customer setuju dengan penawaran ini?');">
+                    <form data-ui-mutate th:if="${qStatus == 'SENT'}" th:action="@{/ui/sales/quotations/{id}/accept(id=${quotationId})}" method="post" style="display:inline;">
+                        <button data-ui-mutate type="submit" style="background:#10b981; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Customer setuju dengan penawaran ini?');">
                             ✅ Customer Accept
                         </button>
                     </form>
 
                     <!-- REJECT -->
-                    <form th:if="${qStatus == 'SENT'}" th:action="@{/ui/sales/quotations/{id}/reject(id=${quotationId})}" method="post" style="display:inline;">
-                        <button type="submit" style="background:#dc2626; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Customer menolak penawaran ini?');">
+                    <form data-ui-mutate th:if="${qStatus == 'SENT'}" th:action="@{/ui/sales/quotations/{id}/reject(id=${quotationId})}" method="post" style="display:inline;">
+                        <button data-ui-mutate type="submit" style="background:#dc2626; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Customer menolak penawaran ini?');">
                             ❌ Customer Reject
                         </button>
                     </form>
 
                     <!-- CONVERT TO SO -->
-                    <form th:if="${qStatus == 'ACCEPTED'}" th:action="@{/ui/sales/quotations/{id}/convert-to-so(id=${quotationId})}" method="post" style="display:inline;">
-                        <button type="submit" style="background:#8b5cf6; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Convert Quotation ini ke Sales Order?');">
+                    <form data-ui-mutate th:if="${qStatus == 'ACCEPTED'}" th:action="@{/ui/sales/quotations/{id}/convert-to-so(id=${quotationId})}" method="post" style="display:inline;">
+                        <button data-ui-mutate type="submit" style="background:#8b5cf6; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Convert Quotation ini ke Sales Order?');">
                             🎯 Convert to SO
                         </button>
                     </form>
@@ -103,8 +103,8 @@
                     </a>
 
                     <!-- VOID -->
-                    <form th:if="${qStatus != 'CONVERTED' and qStatus != 'VOID'}" th:action="@{/ui/sales/quotations/{id}/void(id=${quotationId})}" method="post" style="display:inline; margin-left:auto;">
-                        <button type="submit" style="background:#6b7280; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Void Quotation ini?');">
+                    <form data-ui-mutate th:if="${qStatus != 'CONVERTED' and qStatus != 'VOID'}" th:action="@{/ui/sales/quotations/{id}/void(id=${quotationId})}" method="post" style="display:inline; margin-left:auto;">
+                        <button data-ui-mutate type="submit" style="background:#6b7280; color:white; padding:8px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Void Quotation ini?');">
                             🚫 Void
                         </button>
                     </form>

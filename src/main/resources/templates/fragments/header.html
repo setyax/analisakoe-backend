@@ -1,18 +1,27 @@
 <!DOCTYPE html>
 
 <header class="app-header">
-    <h3 th:text="${pageTitle}">Anlisakoe</h3>
-	<button id="sidebarToggle" title="Sembunyikan / Tampilkan Menu">
-        <i class="fas fa-bars"></i>
+    <div>
+        <nav class="erp-breadcrumb" aria-label="Breadcrumb">
+            <ol>
+                <li><a th:href="@{/ui/dashboard}">Beranda</a></li>
+                <li aria-current="page" th:text="${pageTitle} ?: 'Halaman'">Halaman</li>
+            </ol>
+        </nav>
+        <h3 th:text="${pageTitle}">AnalisaKoe</h3>
+    </div>
+	<button id="sidebarToggle" type="button" title="Sembunyikan / Tampilkan Menu"
+            aria-label="Tampilkan atau sembunyikan menu" aria-expanded="true" aria-controls="appSidebar">
+        <i class="fas fa-bars" aria-hidden="true"></i>
     </button>
 	<div th:if="${session.user != null and session.user.allowedCompanies != null}" style="display:flex; align-items:center; margin-right: 20px;">
-    <form th:action="@{/ui/switch-branch}" method="post" style="margin:0;">
-        <label style="font-size:12px; font-weight:bold; color:#64748b; margin-right:8px;">CABANG AKTIF:</label>
+    <form th:action="@{/ui/switch-branch}" method="post" data-ui-allow style="margin:0;">
+        <label for="activeCompany" style="font-size:12px; font-weight:bold; color:#475569; margin-right:8px;">CABANG AKTIF:</label>
         
         <!-- Hidden input untuk menyimpan nama cabang -->
         <input type="hidden" name="companyName" id="hiddenCompanyName" />
         
-        <select name="companyId" onchange="updateBranchName(this)" style="padding: 6px 30px 6px 10px; border-radius: 6px; border:1px solid #cbd5e1; font-weight: bold; color: #0f172a; background: white; cursor: pointer;">
+        <select id="activeCompany" name="companyId" aria-label="Pilih cabang aktif" onchange="updateBranchName(this)" style="padding: 6px 30px 6px 10px; border-radius: 6px; border:1px solid #cbd5e1; font-weight: bold; color: #0f172a; background: white; cursor: pointer;">
             <option th:each="comp : ${session.user.allowedCompanies}" 
                     th:value="${comp['id']}" 
                     th:text="${comp['name']}"
@@ -32,14 +41,15 @@
 </script>
     <div class="user-info">
         <!-- BEL NOTIFIKASI -->
-        <div id="notifBell" style="position:relative; margin-right:12px; cursor:pointer;" title="Notifikasi"
-             th:attr="data-list-url=@{/ui/notifications}" onclick="window.location.href=this.getAttribute('data-list-url')">
-            <i class="fas fa-bell" style="font-size:18px; color:#475569;"></i>
-            <span id="notifBadge" style="display:none; position:absolute; top:-6px; right:-8px; background:#dc2626; color:white; font-size:10px; font-weight:bold; min-width:16px; height:16px; line-height:16px; text-align:center; border-radius:8px;">0</span>
-        </div>
+        <button type="button" id="notifBell" style="position:relative; margin-right:12px; cursor:pointer; border:none; background:transparent;"
+                title="Notifikasi" aria-label="Lihat notifikasi"
+                th:attr="data-list-url=@{/ui/notifications}" onclick="window.location.href=this.getAttribute('data-list-url')">
+            <i class="fas fa-bell" style="font-size:18px; color:#475569;" aria-hidden="true"></i>
+            <span id="notifBadge" aria-live="polite" style="display:none; position:absolute; top:-6px; right:-8px; background:#dc2626; color:white; font-size:10px; font-weight:bold; min-width:16px; height:16px; line-height:16px; text-align:center; border-radius:8px;">0</span>
+        </button>
         <span th:text="${user.fullName} ?: ${user.username}">User</span>
-        <form th:action="@{/ui/logout}" method="post" style="display:inline;">
-            <button type="submit" class="secondary outline">Logout</button>
+        <form th:action="@{/ui/logout}" method="post" data-ui-allow style="display:inline;">
+            <button data-ui-mutate type="submit" class="secondary outline">Logout</button>
         </form>
     </div>
 

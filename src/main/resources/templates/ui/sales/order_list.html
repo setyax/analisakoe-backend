@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -12,7 +12,7 @@
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
-                <table class="erp-table" style="margin-bottom: 15px;">
+                <table data-erp-list class="erp-table" style="margin-bottom: 15px;">
                     <thead>
                         <tr>
                             <th style="width: 30px;"></th>

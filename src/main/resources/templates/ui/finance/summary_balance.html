@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -25,7 +25,7 @@
                         <input type="date" name="endDate" th:value="${endDate}" required
                                style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
                     </div>
-                    <button type="submit" style="background:#3b82f6; color:white; padding:9px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                    <button data-ui-mutate type="submit" style="background:#3b82f6; color:white; padding:9px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                         🔍 Tampilkan
                     </button>
                 </form>

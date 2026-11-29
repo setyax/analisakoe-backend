@@ -21,7 +21,7 @@
         <h1 th:text="${isNew} ? 'Tambah RFQ Approval Matrix' : 'Ubah RFQ Approval Matrix'"></h1>
         <div class="muted">Satu rentang nominal memilih satu role approver. Batas atas bersifat eksklusif.</div>
         <div th:if="${error}" class="flash" th:text="${error}"></div>
-        <form method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/save}">
+        <form data-ui-mutate method="post" th:action="@{/ui/purchasing/rfq/approval-matrix/save}">
             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
             <input type="hidden" name="id" th:if="${matrix.id != null}" th:value="${matrix.id}">
 
@@ -56,7 +56,7 @@
             </div>
 
             <div class="actions">
-                <button class="btn primary" type="submit">Simpan</button>
+                <button data-ui-mutate class="btn primary" type="submit">Simpan</button>
                 <a class="btn secondary" th:href="@{/ui/purchasing/rfq/approval-matrix}">Batal</a>
             </div>
         </form>

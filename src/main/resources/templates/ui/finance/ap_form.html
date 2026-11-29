@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -9,7 +9,7 @@
         <section class="app-content">
             <div class="erp-container">
                 <h3 style="margin-top:0; margin-bottom:10px;">[Finance] Input Pelunasan Hutang</h3>
-                <form th:action="@{/ui/finance/ap}" method="post">
+                <form data-ui-mutate th:action="@{/ui/finance/ap}" method="post">
                     <div class="erp-form-grid">
                         <label>Tanggal Bayar:</label>
                         <input type="date" name="docDate" th:value="${today}" required>
@@ -32,7 +32,7 @@
                     <textarea name="remarks" style="width: 50%; height: 60px;"></textarea>
                     
                     <div style="margin-top: 20px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">Simpan Pelunasan</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">Simpan Pelunasan</button>
                         <a th:href="@{/ui/finance/ap}" class="erp-btn" style="text-decoration:none; display:inline-block; padding: 8px 20px; margin-left: 10px;">Batal</a>
                     </div>
                 </form>

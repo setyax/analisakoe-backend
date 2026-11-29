@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -36,7 +36,7 @@
                 <div style="margin-bottom:15px;">
                     <form method="get" th:action="@{/ui/supplier-portal}" style="display:flex; gap:8px;">
                         <input type="text" name="q" th:value="${q}" placeholder="🔍 Cari nama / kode supplier..." style="flex:1; padding:10px; border:1px solid #cbd5e1; border-radius:4px;">
-                        <button type="submit" style="background:#2563eb; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Cari</button>
+                        <button data-ui-mutate type="submit" style="background:#2563eb; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Cari</button>
                         <a th:href="@{/ui/supplier-portal}" style="background:#e2e8f0; color:#334155; padding:10px 15px; border-radius:4px; text-decoration:none; font-weight:bold;">Reset</a>
                     </form>
                 </div>

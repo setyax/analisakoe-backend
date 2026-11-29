@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px;">
                 <h3 style="margin-top:0;">[Inventory] Setup Reorder Point</h3>
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
-                <form th:action="@{/ui/inventory/reorder-point/setup}" method="post">
+                <form data-ui-mutate th:action="@{/ui/inventory/reorder-point/setup}" method="post">
                     <table class="erp-table" style="width:100%;">
                         <thead>
                             <tr style="background-color:#1e293b; color:white;">
@@ -29,16 +29,16 @@
                                 <td><input type="number" name="reorderPoint" step="any" min="0" th:value="${i.reorderPoint}" style="width:100%; padding:5px; text-align:right;"></td>
                                 <td><input type="number" name="minStock" step="any" min="0" th:value="${i.minStock}" style="width:100%; padding:5px; text-align:right;"></td>
                                 <td style="text-align:center;">
-                                    <form th:action="@{/ui/inventory/reorder-point/{itemId}/clear(itemId=${i.id})}" method="post" style="margin:0;"
+                                    <form data-ui-mutate th:action="@{/ui/inventory/reorder-point/{itemId}/clear(itemId=${i.id})}" method="post" style="margin:0;"
                                           onsubmit="return confirm('Reset Reorder Point & Min Stock item ini ke 0?')">
-                                        <button type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Reset</button>
+                                        <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Reset</button>
                                     </form>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                     <div style="margin-top:20px;">
-                        <button type="submit" class="erp-btn erp-btn-primary">Save Setup</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary">Save Setup</button>
                         <a th:href="@{/ui/inventory/reorder-point}" class="erp-btn" style="text-decoration:none;">Cancel</a>
                     </div>
                 </form>

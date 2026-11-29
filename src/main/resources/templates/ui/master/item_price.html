@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 
@@ -38,7 +38,7 @@
                         + Tambah Harga Baru
                     </summary>
 
-                    <form id="priceForm"
+                    <form data-ui-mutate id="priceForm"
                           th:action="@{/ui/master/item-price/save}"
                           method="post"
                           style="display:grid;grid-template-columns:150px 1fr;gap:10px;margin-top:15px;max-width:650px;padding:15px;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;">
@@ -137,7 +137,7 @@
 
                         <div style="display:flex;gap:10px;">
 
-                            <button type="submit"
+                            <button data-ui-mutate type="submit"
                                     class="erp-btn erp-btn-primary">
                                 Simpan
                             </button>
@@ -224,12 +224,12 @@
                                             Edit
                                         </button>
 
-                                        <form th:action="@{/ui/master/item-price/{id}/delete(id=${p.id})}"
+                                        <form data-ui-mutate th:action="@{/ui/master/item-price/{id}/delete(id=${p.id})}"
                                               method="post"
                                               style="margin:0;padding:0;"
                                               onsubmit="return confirm('Hapus harga ini?');">
 
-                                            <button type="submit"
+                                            <button data-ui-mutate type="submit"
                                                     class="erp-btn erp-btn-sm"
                                                     style="background:#dc2626;color:#fff;margin:0;">
                                                 Hapus

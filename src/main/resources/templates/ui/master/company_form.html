@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div class="erp-container" style="max-width: 600px;">
                 <h3 style="margin-top:0;" th:text="${isNew} ? 'Tambah Company Baru' : 'Edit Company'"></h3>
 
-                <form th:action="@{/ui/master/companies/save}" method="post">
+                <form data-ui-mutate th:action="@{/ui/master/companies/save}" method="post">
                     <input type="hidden" name="id" th:if="${!isNew and c != null}" th:value="${c.id}"/>
 
                     <div style="margin-bottom:15px;">
@@ -51,7 +51,7 @@
                     </div>
 
                     <div style="margin-top:25px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="background:#10b981; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Simpan Data</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="background:#10b981; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Simpan Data</button>
                         <a th:href="@{/ui/master/companies}" style="text-decoration:none; padding:10px 20px; color:#64748b; margin-left:10px;">Batal</a>
                     </div>
                 </form>

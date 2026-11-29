@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -16,7 +16,7 @@
                 <!-- SEARCH -->
                 <form th:action="@{/ui/coa}" method="get" style="margin-bottom:15px;display:flex;gap:8px;">
                     <input type="text" name="q" th:value="${q}" placeholder="Cari kode / nama akun..." style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:4px;"/>
-                    <button type="submit" class="erp-btn erp-btn-primary" style="background:#3b82f6;color:white;cursor:pointer;">Cari</button>
+                    <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="background:#3b82f6;color:white;cursor:pointer;">Cari</button>
                     <a th:href="@{/ui/coa}" style="padding:8px 15px;color:#64748b;text-decoration:none;">Reset</a>
                 </form>
 
@@ -54,7 +54,7 @@
                     }
                 </style>
 
-                <table class="erp-table coa-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
+                <table data-erp-list class="erp-table coa-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
                     <thead>
                         <tr style="background:#1e293b;color:white;text-align:left;">
                             <th style="width:78px;">KODE</th>
@@ -89,8 +89,8 @@
                             </td>
                             <td class="aksi-cell">
                                 <a th:href="@{/ui/coa/{id}/edit(id=${acc.id})}" style="background:#f59e0b;color:white;margin-right:3px;">Edit</a>
-                                <form th:action="@{/ui/coa/{id}/delete(id=${acc.id})}" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus akun ini?');">
-                                    <button type="submit" style="background:#ef4444;color:white;">Hapus</button>
+                                <form data-ui-mutate th:action="@{/ui/coa/{id}/delete(id=${acc.id})}" method="post" style="display:inline;margin:0;" onsubmit="return confirm('Hapus akun ini?');">
+                                    <button data-ui-mutate type="submit" style="background:#ef4444;color:white;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

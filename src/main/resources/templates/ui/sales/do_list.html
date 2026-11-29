@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <style>
     /* CHECKBOX CUSTOM - JELAS & BESAR */
@@ -60,7 +60,7 @@
                     Cabang aktif: <strong th:text="${user != null ? user.activeCompanyName : '-'}">-</strong>
                 </div>
 
-                <table class="erp-table" style="width: 100%; border-collapse: collapse;">
+                <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="background:#1e293b; color:white; text-align:left;">
                             <th style="padding:10px; width:40px; text-align:center;">

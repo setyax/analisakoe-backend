@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -21,7 +21,7 @@
                         lalu menyimpan snapshot <em>Begin / In / Out / End</em> per item untuk periode yang dipilih.
                         Data di <code>inv.stock_balance</code> tidak akan berubah — ini hanya menghasilkan laporan snapshot.
                     </p>
-                    <form th:action="@{/ui/inventory/recalculate/run}" method="post" style="display:flex; gap:15px; align-items:flex-end;">
+                    <form data-ui-mutate th:action="@{/ui/inventory/recalculate/run}" method="post" style="display:flex; gap:15px; align-items:flex-end;">
                         <div>
                             <label style="display:block; font-weight:600; margin-bottom:5px;">Periode (YYYY-MM):</label>
                             <input type="month" name="period" th:value="${currentMonth}" required
@@ -32,7 +32,7 @@
                             <input type="number" name="warehouseId" value="1" min="1"
                                    style="padding:8px; border:1px solid #ddd; border-radius:4px; width:100px;">
                         </div>
-                        <button type="submit" style="padding:9px 25px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                        <button data-ui-mutate type="submit" style="padding:9px 25px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                             ⚙️ Recalculate
                         </button>
                     </form>

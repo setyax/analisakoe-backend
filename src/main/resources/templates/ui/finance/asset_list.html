@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -29,7 +29,7 @@
                             <option value="INACTIVE" th:selected="${status == 'INACTIVE'}">INACTIVE</option>
                             <option value="DISPOSED" th:selected="${status == 'DISPOSED'}">DISPOSED</option>
                         </select>
-                        <button type="submit" style="background:#0ea5e9; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Cari</button>
+                        <button data-ui-mutate type="submit" style="background:#0ea5e9; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Cari</button>
                         <a th:href="@{/ui/finance/assets}" style="text-decoration:none; padding:9px 10px; color:#64748b;">Reset</a>
                     </form>
 
@@ -53,12 +53,12 @@
                         <select id="periodYear" required style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
                             <option value="">-- Tahun --</option>
                         </select>
-                        <button type="submit" style="background:#8b5cf6; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">⚙️ Proses Depresiasi</button>
+                        <button data-ui-mutate type="submit" style="background:#8b5cf6; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">⚙️ Proses Depresiasi</button>
                     </form>
                 </div>
 
                 <!-- TABEL ASET -->
-                <table class="erp-table" style="width: 100%; border-collapse: collapse;">
+                <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="background-color:#1e293b; color:white;">
                             <th>KODE ASET</th>
@@ -89,8 +89,8 @@
                             <!-- TOMBOL AKSI (BARU) -->
                             <td style="text-align:center;">
                                 <a th:href="@{/ui/finance/assets/{id}/edit(id=${a.id})}" style="background:#f59e0b; color:white; text-decoration:none; padding:5px 10px; border-radius:4px; font-size:12px; margin-right:5px;">Edit</a>
-                                <form th:action="@{/ui/finance/assets/{id}/delete(id=${a.id})}" method="post" style="display:inline;" onsubmit="return confirm('Yakin hapus aset ini?');">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Hapus</button>
+                                <form data-ui-mutate th:action="@{/ui/finance/assets/{id}/delete(id=${a.id})}" method="post" style="display:inline;" onsubmit="return confirm('Yakin hapus aset ini?');">
+                                    <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:12px;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

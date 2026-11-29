@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -12,7 +12,7 @@
 
                 <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px; color:red;"></div>
 
-                <form th:action="${invoiceId != null} ? @{/ui/purchasing/invoices/{id}(id=${invoiceId})} : @{/ui/purchasing/invoices}" method="post">
+                <form data-ui-mutate th:action="${invoiceId != null} ? @{/ui/purchasing/invoices/{id}(id=${invoiceId})} : @{/ui/purchasing/invoices}" method="post">
                     <div style="display:flex; flex-direction:column; gap:10px; width:100%; max-width:600px; margin-bottom:20px;">
                         
                         <div th:if="${isNew == null or !isNew}" style="display:flex; align-items:center;">
@@ -104,7 +104,7 @@
                     </div>
 
                     <div style="margin-top:30px; text-align:right; border-top:1px solid #eee; padding-top:20px;">
-                        <button type="submit" style="background:#2563eb; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew != null and isNew} ? 'Save Invoice' : 'Update Invoice'">Save</button>
+                        <button data-ui-mutate type="submit" style="background:#2563eb; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew != null and isNew} ? 'Save Invoice' : 'Update Invoice'">Save</button>
                         <a th:href="@{/ui/purchasing/invoices}" style="background:#64748b; color:white; padding:10px 25px; border-radius:4px; text-decoration:none; font-weight:bold; margin-left:10px;">Cancel</a>
                     </div>
                 </form>

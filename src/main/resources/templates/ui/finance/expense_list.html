@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -17,7 +17,7 @@
                     <a th:href="@{/ui/finance/expenses/new}" class="erp-btn" style="text-decoration:none; padding:8px 15px; display:inline-block; background:#dc2626; color:white; border-radius:4px; font-weight:bold;">+ New Expense</a>
                 </div>
 
-                <table class="erp-table" style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                <table data-erp-list class="erp-table" style="width:100%; border-collapse:collapse; table-layout:fixed;">
                     <thead>
                         <tr style="background-color:#1e293b; color:white;">
                             <th style="width:95px;">TANGGAL</th>
@@ -42,13 +42,13 @@
                                 <span th:if="${e.status == 'VOID'}" style="background:#fee2e2; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold; color:#991b1b;" th:text="${e.status}">-</span>
                             </td>
                             <td style="text-align:center; white-space:nowrap;">
-                                <form th:if="${e.status != 'VOID'}" th:action="@{/ui/finance/expenses/{id}/void(id=${e.id})}" method="post" style="display:inline; margin:0;"
+                                <form data-ui-mutate th:if="${e.status != 'VOID'}" th:action="@{/ui/finance/expenses/{id}/void(id=${e.id})}" method="post" style="display:inline; margin:0;"
                                       onsubmit="return confirm('VOID expense ini? Jurnal akan dibalik otomatis.');">
-                                    <button type="submit" style="background:#f59e0b; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; margin-right:3px;">Void</button>
+                                    <button data-ui-mutate type="submit" style="background:#f59e0b; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; margin-right:3px;">Void</button>
                                 </form>
-                                <form th:if="${e.status == 'VOID'}" th:action="@{/ui/finance/expenses/{id}/delete(id=${e.id})}" method="post" style="display:inline; margin:0;"
+                                <form data-ui-mutate th:if="${e.status == 'VOID'}" th:action="@{/ui/finance/expenses/{id}/delete(id=${e.id})}" method="post" style="display:inline; margin:0;"
                                       onsubmit="return confirm('Hapus expense ini beserta jurnalnya?');">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
+                                    <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

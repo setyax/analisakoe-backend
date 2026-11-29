@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -9,7 +9,7 @@
         <section class="app-content">
             <div class="erp-container">
                 <h3>[Inventory] New Stock Transfer</h3>
-                <form th:action="@{/ui/inventory/transfers}" method="post">
+                <form data-ui-mutate th:action="@{/ui/inventory/transfers}" method="post">
                     <div class="erp-form-grid" style="margin-bottom:20px;">
                         <label>Tanggal:</label> <input type="date" name="transferDate" th:value="${today}" required>
                         <label>Dari Gudang:</label> 
@@ -46,7 +46,7 @@
                     </table>
                     <button type="button" onclick="addRow()" style="margin-top:10px;">+ Add Row</button>
                     <br><br>
-                    <button type="submit" class="erp-btn erp-btn-primary">Save Transfer</button>
+                    <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary">Save Transfer</button>
                     <a th:href="@{/ui/inventory/transfers}" class="erp-btn">Cancel</a>
                 </form>
             </div>

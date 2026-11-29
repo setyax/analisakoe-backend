@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -9,7 +9,7 @@
         <section class="app-content">
             <div class="erp-container">
                 <h3 style="margin-top:0; margin-bottom:10px;" th:text="${isNew} ? '[HR] New Employee' : '[HR] Edit Employee'"></h3>
-                <form th:action="${isNew} ? @{/ui/hr/employees} : @{/ui/hr/employees/{id}(id=${emp.id})}" method="post">
+                <form data-ui-mutate th:action="${isNew} ? @{/ui/hr/employees} : @{/ui/hr/employees/{id}(id=${emp.id})}" method="post">
                     <div class="erp-form-grid">
                         <label>Company:</label>
                         <select name="companyId" required>
@@ -38,7 +38,7 @@
                         </select>
                     </div>
                     <div style="margin-top: 20px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">Simpan</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">Simpan</button>
                         <a th:href="@{/ui/hr/employees}" class="erp-btn" style="text-decoration:none; padding: 8px 20px; margin-left:10px;">Batal</a>
                     </div>
                 </form>

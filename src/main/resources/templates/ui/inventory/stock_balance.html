@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 
 <body>
@@ -75,7 +75,7 @@
                     <label class="sb-check">
                         <input type="checkbox" name="nonZero" value="true" th:checked="${nonZero}"> Hanya stok tidak nol
                     </label>
-                    <button type="submit" class="sb-btn">Tampilkan</button>
+                    <button data-ui-mutate type="submit" class="sb-btn">Tampilkan</button>
                     <a class="sb-reset" th:href="@{/ui/inventory/stock-balance}">Reset</a>
                 </form>
 
@@ -102,7 +102,7 @@
                         </thead>
                         <tbody>
                             <tr th:if="${#lists.isEmpty(rows)}">
-                                <td colspan="8" class="empty">Tidak ada data stok untuk filter ini.</td>
+                                <td colspan="9" class="empty">Tidak ada data stok untuk filter ini.</td>
                             </tr>
                             <tr th:each="r : ${rows}">
                                 <td>

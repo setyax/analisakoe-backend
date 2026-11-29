@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -14,7 +14,7 @@
                 
                 <a th:href="@{/ui/inventory/transfers/new}" class="erp-btn erp-btn-primary" style="text-decoration:none; display:inline-block; margin-bottom:10px;">+ New Transfer</a>
 
-                <table class="erp-table">
+                <table data-erp-list class="erp-table">
                     <thead>
                         <tr>
                             <th>No. Transfer</th>
@@ -37,17 +37,17 @@
                             <td><span class="badge" th:text="${t.status}"></span></td>
                             <td>
                                 <a th:href="@{/ui/inventory/transfers/{id}/view(id=${t.id})}" class="erp-btn-sm" style="background:#3b82f6; color:#fff; padding:3px 10px; text-decoration:none; border-radius:3px;">View</a>
-                                <form th:if="${t.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/confirm(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Confirm transfer ini? Stok akan dipindahkan.');">
-                                    <button type="submit" class="erp-btn-sm" style="background:#10b981; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Confirm</button>
+                                <form data-ui-mutate th:if="${t.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/confirm(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Confirm transfer ini? Stok akan dipindahkan.');">
+                                    <button data-ui-mutate type="submit" class="erp-btn-sm" style="background:#10b981; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Confirm</button>
                                 </form>
-                                <form th:if="${t.status == 'CONFIRMED'}" th:action="@{/ui/inventory/transfers/{id}/unconfirm(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Unconfirm transfer ini? Stok akan dikembalikan ke gudang asal.');">
-                                    <button type="submit" class="erp-btn-sm" style="background:#f59e0b; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Unconfirm</button>
+                                <form data-ui-mutate th:if="${t.status == 'CONFIRMED'}" th:action="@{/ui/inventory/transfers/{id}/unconfirm(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Unconfirm transfer ini? Stok akan dikembalikan ke gudang asal.');">
+                                    <button data-ui-mutate type="submit" class="erp-btn-sm" style="background:#f59e0b; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Unconfirm</button>
                                 </form>
-                                <form th:if="${t.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/void(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('VOID transfer ini?');">
-                                    <button type="submit" class="erp-btn-sm" style="background:#64748b; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Void</button>
+                                <form data-ui-mutate th:if="${t.status == 'DRAFT'}" th:action="@{/ui/inventory/transfers/{id}/void(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('VOID transfer ini?');">
+                                    <button data-ui-mutate type="submit" class="erp-btn-sm" style="background:#64748b; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Void</button>
                                 </form>
-                                <form th:if="${t.status == 'DRAFT' or t.status == 'VOID'}" th:action="@{/ui/inventory/transfers/{id}/delete(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Hapus transfer ini?');">
-                                    <button type="submit" class="erp-btn-sm" style="background:#ef4444; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Hapus</button>
+                                <form data-ui-mutate th:if="${t.status == 'DRAFT' or t.status == 'VOID'}" th:action="@{/ui/inventory/transfers/{id}/delete(id=${t.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Hapus transfer ini?');">
+                                    <button data-ui-mutate type="submit" class="erp-btn-sm" style="background:#ef4444; color:#fff; padding:3px 10px; border:none; border-radius:3px; cursor:pointer;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

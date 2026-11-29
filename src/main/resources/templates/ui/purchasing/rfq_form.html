@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -12,7 +12,7 @@
 
                 <div th:if="${error}" style="margin-bottom:10px; padding:10px; background:#fee2e2; color:#991b1b; border-radius:4px;" th:text="${error}"></div>
 
-                <form th:action="@{/ui/purchasing/rfq}" method="post">
+                <form data-ui-mutate th:action="@{/ui/purchasing/rfq}" method="post">
                     <div style="display:grid; grid-template-columns:150px 1fr 150px 1fr; gap:15px; align-items:center; margin-bottom:25px; background:#f8fafc; padding:20px; border-radius:8px; border:1px solid #e2e8f0;">
                                                 <!-- TAMBAHKAN INI -->
                         <label style="font-weight:600; color:#1e40af;">Buat dari PR:</label>
@@ -77,7 +77,7 @@
                     <button type="button" onclick="addRow()" style="background:#e2e8f0; color:#333; padding:8px 20px; border:1px solid #cbd5e1; border-radius:4px; font-weight:bold; cursor:pointer; margin-bottom:20px;">+ Tambah Item</button>
 
                     <div style="text-align:right; border-top:1px solid #eee; padding-top:20px;">
-                        <button type="submit" style="padding:10px 30px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">💾 Save RFQ</button>
+                        <button data-ui-mutate type="submit" style="padding:10px 30px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">💾 Save RFQ</button>
                         <a th:href="@{/ui/purchasing/rfq}" style="padding:10px 30px; background:#64748b; color:white; border-radius:4px; text-decoration:none; font-weight:bold; margin-left:10px;">Cancel</a>
                     </div>
                 </form>

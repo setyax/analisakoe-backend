@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -76,13 +76,13 @@
                 <div style="margin-top: 20px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
                     <a th:if="${trx.status != 'VOID'}" th:href="@{|/ui/finance/cashbank/${trx.id}/edit|}"
                        style="background:#f59e0b; color:white; padding:8px 20px; border-radius:4px; text-decoration:none; font-weight:bold; margin-right:8px;">Edit</a>
-                    <form th:if="${trx.status != 'VOID'}" th:action="@{|/ui/finance/cashbank/${trx.id}/void|}" method="post" style="display:inline; margin-right:8px;"
+                    <form data-ui-mutate th:if="${trx.status != 'VOID'}" th:action="@{|/ui/finance/cashbank/${trx.id}/void|}" method="post" style="display:inline; margin-right:8px;"
                           onsubmit="return confirm('VOID transaksi ini? Untuk MODAL, jurnal akan dibalik secara otomatis.')">
-                        <button type="submit" style="background:#64748b; color:white; border:none; padding:8px 20px; border-radius:4px; font-weight:bold; cursor:pointer;">Void</button>
+                        <button data-ui-mutate type="submit" style="background:#64748b; color:white; border:none; padding:8px 20px; border-radius:4px; font-weight:bold; cursor:pointer;">Void</button>
                     </form>
-                    <form th:if="${trx.status == 'VOID'}" th:action="@{|/ui/finance/cashbank/${trx.id}/delete|}" method="post" style="display:inline; margin-right:8px;"
+                    <form data-ui-mutate th:if="${trx.status == 'VOID'}" th:action="@{|/ui/finance/cashbank/${trx.id}/delete|}" method="post" style="display:inline; margin-right:8px;"
                           onsubmit="return confirm('Hapus transaksi VOID ini permanen?')">
-                        <button type="submit" style="background:#dc2626; color:white; border:none; padding:8px 20px; border-radius:4px; font-weight:bold; cursor:pointer;">Hapus Permanen</button>
+                        <button data-ui-mutate type="submit" style="background:#dc2626; color:white; border:none; padding:8px 20px; border-radius:4px; font-weight:bold; cursor:pointer;">Hapus Permanen</button>
                     </form>
                     <a th:href="@{/ui/finance/cashbank}" style="background:#94a3b8; color:white; padding:8px 20px; border-radius:4px; text-decoration:none; font-weight:bold;">Kembali ke Daftar</a>
                 </div>

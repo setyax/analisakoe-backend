@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -22,7 +22,7 @@
                     Daftar lengkap permission tersedia di <a th:href="@{/ui/permissions}" style="color:#3b82f6;">Permissions</a>.
                 </p>
 
-                <table class="erp-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
+                <table data-erp-list class="erp-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
                     <thead>
                         <tr style="background:#1e293b; color:white; text-align:left;">
                             <th style="width:110px;">KODE</th>
@@ -44,8 +44,8 @@
                             <td style="text-align:center;" th:text="${r.userCount} + ' user'"></td>
                             <td style="text-align:center;">
                                 <a th:href="@{/ui/roles/{id}/edit(id=${r.id})}" style="background:#f59e0b; color:white; text-decoration:none; padding:4px 9px; border-radius:4px; font-size:11px; font-weight:bold; margin-right:3px;">Edit</a>
-                                <form th:action="@{/ui/roles/{id}/delete(id=${r.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Hapus role ini? Role yang masih dipakai user tidak akan bisa dihapus.');">
-                                    <button type="submit" style="background:#ef4444; color:white; border:none; padding:4px 9px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
+                                <form data-ui-mutate th:action="@{/ui/roles/{id}/delete(id=${r.id})}" method="post" style="display:inline; margin:0;" onsubmit="return confirm('Hapus role ini? Role yang masih dipakai user tidak akan bisa dihapus.');">
+                                    <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:4px 9px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
                                 </form>
                             </td>
                         </tr>

@@ -1,4 +1,4 @@
-<aside id="appSidebar" class="app-sidebar" th:fragment="sidebar" style="background-color: #0f172a; color: #cbd5e1; width: 205px; min-height: 100vh; display: flex; flex-direction: column; overflow-y: auto;">
+<aside id="appSidebar" class="app-sidebar" th:fragment="sidebar">
     <div class="sidebar-brand" style="padding: 20px; font-size: 20px; font-weight: bold; color: #fff; border-bottom: 1px solid #1e293b;">
         <i class="fas fa-bolt" style="color:#3b82f6; margin-right:6px;"></i>AnalisaKoe
     </div>
@@ -190,6 +190,29 @@
                 else if (state === 'open') {
                     menu.style.display = 'block';
                     icon.textContent = '-';
+                }
+            });
+
+            // Group menu bisa dipakai dengan keyboard (Enter/Spasi).
+            document.querySelectorAll('#appSidebar li[onclick]').forEach(function(group){
+                group.setAttribute('role', 'button');
+                group.setAttribute('tabindex', '0');
+                group.addEventListener('keydown', function(e){
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        group.click();
+                    }
+                });
+            });
+
+            // Tandai tautan yang sedang aktif untuk orientasi pengguna.
+            document.querySelectorAll('#appSidebar a[href]').forEach(function(link){
+                var href = link.getAttribute('href');
+                if (!href || href === '#') return;
+                var target = href.replace(/^https?:\/\/[^/]+/, '');
+                if (currentPath === target || (target !== '/ui/dashboard' && currentPath.indexOf(target) === 0)) {
+                    link.setAttribute('aria-current', 'page');
+                    link.classList.add('menu-active');
                 }
             });
         });

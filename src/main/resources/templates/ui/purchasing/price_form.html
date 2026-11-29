@@ -1,5 +1,5 @@
-﻿<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -13,7 +13,7 @@
 
                 <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
 
-                <form th:action="@{/ui/purchasing/price-list}" method="post" style="max-width:700px;">
+                <form data-ui-mutate th:action="@{/ui/purchasing/price-list}" method="post" style="max-width:700px;">
                     <input type="hidden" name="id" th:if="${!isNew}" th:value="${priceEntry.id}">
 
                     <div style="display:flex; flex-direction:column; gap:10px;">
@@ -152,7 +152,7 @@
                     </div>
 
                     <div style="margin-top:25px; border-top:1px solid #eee; padding-top:20px;">
-                        <button type="submit" style="background:#2563eb; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                        <button data-ui-mutate type="submit" style="background:#2563eb; color:white; padding:10px 25px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                             Save
                         </button>
                         <a th:href="@{/ui/purchasing/price-list}" style="background:#64748b; color:white; padding:10px 25px; border-radius:4px; text-decoration:none; font-weight:bold; margin-left:10px;">

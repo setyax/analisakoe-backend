@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -18,7 +18,7 @@
                 <div th:if="${mode == 'edit' and trx != null and trx.trxType == 'MODAL'}" style="background:#fef3c7; border:1px solid #d97706; color:#78350f; padding:10px; border-radius:6px; margin-bottom:15px;">
                     ⚠️ Mengedit transaksi <b>Setoran Modal</b> akan otomatis: <b>VOID</b> jurnal lama (jurnal pembalik dibuat), lalu buat jurnal baru dengan nilai ter-update. Tipe transaksi tidak dapat diubah dari MODAL.
                 </div>
-                <form th:action="${mode == 'edit'} ? @{|/ui/finance/cashbank/${trx.id}|} : @{/ui/finance/cashbank}"
+                <form data-ui-mutate th:action="${mode == 'edit'} ? @{|/ui/finance/cashbank/${trx.id}|} : @{/ui/finance/cashbank}"
                       th:method="${mode == 'edit'} ? 'post' : 'post'" method="post">
                     <div class="erp-form-grid">
                         <label>No. Dokumen:</label>
@@ -54,7 +54,7 @@
                     </div>
 
                     <div style="margin-top: 20px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px;">
                             <span th:if="${mode == 'edit'}">Simpan Perubahan</span>
                             <span th:unless="${mode == 'edit'}">Simpan Transaksi</span>
                         </button>

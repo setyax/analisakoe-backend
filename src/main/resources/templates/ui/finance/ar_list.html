@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -11,7 +11,7 @@
                 <h3 style="margin-top:0; margin-bottom:10px;">[Finance] AR Collections (Pelunasan Piutang)</h3>
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
-                <table class="erp-table" style="margin-bottom: 15px;">
+                <table data-erp-list class="erp-table" style="margin-bottom: 15px;">
                     <thead><tr><th>No. Dokumen</th><th>Tanggal</th><th>Customer ID</th><th>Bank ID</th><th style="text-align:right;">Nominal</th><th>Status</th><th>Keterangan</th><th>Aksi</th></tr></thead>
                     <tbody>
                         <tr th:if="${collections.isEmpty()}"><td colspan="6" class="center">Belum ada data pelunasan.</td></tr>

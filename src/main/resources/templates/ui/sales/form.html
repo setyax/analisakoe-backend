@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -14,7 +14,7 @@
 
                 
                 <!-- Perhatikan penggunaan th:action yang aman -->
-                <form id="soForm" th:action="@{${isNew ? '/ui/sales/orders' : '/ui/sales/orders/' + order?.id}}" method="post">
+                <form data-ui-mutate id="soForm" th:action="@{${isNew ? '/ui/sales/orders' : '/ui/sales/orders/' + order?.id}}" method="post">
                     
                     <!-- HEADER FORM -->
                     <div class="erp-form-grid">
@@ -122,7 +122,7 @@
 
                     <!-- TOMBOL AKSI BAWAH -->
                     <div style="margin-top: 25px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;" th:text="${isNew} ? 'Simpan (Save)' : 'Update'">Save</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;" th:text="${isNew} ? 'Simpan (Save)' : 'Update'">Save</button>
                         <a th:href="@{/ui/sales/orders}" class="erp-btn" style="text-decoration:none; display:inline-block; padding: 8px 20px; margin-left: 10px;">Batal (Close)</a>
                     </div>
                 </form>

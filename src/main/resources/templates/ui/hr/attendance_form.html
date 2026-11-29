@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -15,7 +15,7 @@
                 <div th:if="${error}" style="background:#fee2e2; border:1px solid #dc2626; color:#7f1d1d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${error}"></div>
 
                 <!-- FORM DINAMIS (Action berubah jika mode Edit) -->
-                <form th:action="${attendance != null} ? @{/ui/hr/attendance/{id}(id=${attendance.id})} : @{/ui/hr/attendance}" method="post">
+                <form data-ui-mutate th:action="${attendance != null} ? @{/ui/hr/attendance/{id}(id=${attendance.id})} : @{/ui/hr/attendance}" method="post">
                     
                     <!-- Hidden ID untuk mode Edit (opsional, berguna untuk Javascript) -->
                     <input type="hidden" th:if="${attendance != null}" name="id" th:value="${attendance.id}"/>
@@ -56,7 +56,7 @@
                     </div>
                     
                     <div style="margin-top: 25px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" 
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" 
                                 th:text="${attendance != null ? 'Update Data' : 'Simpan'}">Simpan</button>
                         <a th:href="@{/ui/hr/attendance}" class="erp-btn" style="text-decoration:none; padding: 8px 20px; margin-left:10px; color:#64748b;">Batal</a>
                     </div>

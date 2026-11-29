@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -12,7 +12,7 @@
                 <p style="color:#64748b;">Daftar barang yang stoknya sudah menyentuh batas minimum. Segera buat Purchase Request!</p>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
                 <a th:href="@{/ui/inventory/reorder-point/setup}" class="erp-btn" style="background:#3b82f6; color:white; padding:8px 15px; text-decoration:none; display:inline-block; margin-bottom:15px;">⚙ Setup Reorder Point</a>
-                <table class="erp-table" style="width:100%;">
+                <table data-erp-list class="erp-table" style="width:100%;">
                     <thead>
                         <tr style="background-color:#dc2626; color:white;">
                             <th>Kode</th>

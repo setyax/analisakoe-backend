@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div class="erp-container">
                 <h3 style="margin-top:0; margin-bottom:10px;" th:text="${pr != null ? '[Purchasing] Edit Request — ' + pr.docNo : '[Purchasing] New Request'}"></h3>
                 
-                <form th:action="@{${pr != null ? '/ui/my-requests/' + pr.id + '/update' : '/ui/my-requests'}}" method="post" id="requestForm">
+                <form data-ui-mutate th:action="@{${pr != null ? '/ui/my-requests/' + pr.id + '/update' : '/ui/my-requests'}}" method="post" id="requestForm">
                     <input type="hidden" name="id" th:if="${pr != null}" th:value="${pr.id}"/>
                     <div class="erp-form-grid">
                         <label>Tanggal Request:</label>
@@ -55,7 +55,7 @@
                     </div>
 
                     <div style="margin-top: 20px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;">Kirim Permintaan</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;">Kirim Permintaan</button>
                         <a th:href="@{/ui/my-requests}" class="erp-btn" style="text-decoration:none; display:inline-block; padding: 8px 20px; margin-left: 10px;">Batal</a>
                     </div>
                 </form>

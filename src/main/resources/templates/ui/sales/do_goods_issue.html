@@ -40,11 +40,11 @@
             <span class="status-pill">POD: <strong th:text="${podStatus}">PENDING</strong></span>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <form method="post" th:action="@{/ui/sales/do/{id}/picking/start(id=${id})}" th:if="${status == 'OPEN'}">
-                <button class="btn btn-primary" type="submit">Start Picking</button>
+            <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/picking/start(id=${id})}" th:if="${status == 'OPEN'}">
+                <button data-ui-mutate class="btn btn-primary" type="submit">Start Picking</button>
             </form>
-            <form method="post" th:action="@{/ui/sales/do/{id}/picking/ready(id=${id})}" th:if="${status == 'IN_PICKING'}">
-                <button class="btn btn-primary" type="submit">Ready to Ship</button>
+            <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/picking/ready(id=${id})}" th:if="${status == 'IN_PICKING'}">
+                <button data-ui-mutate class="btn btn-primary" type="submit">Ready to Ship</button>
             </form>
         </div>
     </div></div>
@@ -53,21 +53,21 @@
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div><h5 class="mb-1">Warehouse Pengiriman</h5><div class="muted small" th:text="${warehouseName}">MAIN - GUDANG PUSAT</div></div>
         </div>
-        <form class="row g-2 mt-2" method="post" th:action="@{/ui/sales/do/{id}/warehouse(id=${id})}">
+        <form data-ui-mutate class="row g-2 mt-2" method="post" th:action="@{/ui/sales/do/{id}/warehouse(id=${id})}">
             <div class="col-md-8">
                 <select class="form-select" name="warehouseId" required>
                     <option th:each="w : ${warehouses}" th:value="${w.id}" th:selected="${warehouseId != null and w.id == warehouseId}"
                             th:text="${w.code + ' - ' + w.name}">MAIN - GUDANG PUSAT</option>
                 </select>
             </div>
-            <div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit">Simpan Warehouse</button></div>
+            <div class="col-md-4"><button data-ui-mutate class="btn btn-outline-primary w-100" type="submit">Simpan Warehouse</button></div>
         </form>
     </div></div>
 
     <div class="card"><div class="card-body">
         <h5>Post Goods Issue (PGI)</h5>
         <p class="muted small">Masukkan kuantitas yang benar-benar dikeluarkan dari warehouse. Kosongkan atau isi 0 untuk item yang belum dikirim. Presisi kuantitas maksimal 4 desimal.</p>
-        <form method="post" th:action="@{/ui/sales/do/{id}/goods-issue(id=${id})}">
+        <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/goods-issue(id=${id})}">
             <input type="hidden" name="idempotencyKey" th:value="${idempotencyKey}">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
@@ -90,7 +90,7 @@
                     </tbody>
                 </table>
             </div>
-            <button class="btn btn-success" type="submit"
+            <button data-ui-mutate class="btn btn-success" type="submit"
                     th:disabled="${status != 'READY_TO_SHIP' and status != 'PARTIALLY_SHIPPED' or goodsIssueStatus == 'LEGACY_REVIEW'}">
                 Post Goods Issue
             </button>
@@ -107,9 +107,9 @@
                 <td th:text="${gi.docNo}">GI-28-0001</td><td th:text="${@dateFmt.format(gi.docDate)}">2026-11-17</td>
                 <td th:text="${gi.status}">POSTED</td>
                 <td>
-                    <form method="post" th:action="@{/ui/sales/do/{id}/goods-issue/{transactionId}/reverse(id=${id},transactionId=${gi.id})}"
+                    <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/goods-issue/{transactionId}/reverse(id=${id},transactionId=${gi.id})}"
                           th:if="${!gi.reversed and status != 'DELIVERED' and status != 'CLOSED'}">
-                        <button class="btn btn-sm btn-outline-danger" type="submit"
+                        <button data-ui-mutate class="btn btn-sm btn-outline-danger" type="submit"
                                 onclick="return confirm('Buat transaksi IN pembalik untuk seluruh Goods Issue ini?')">Reverse GI</button>
                     </form>
                     <span th:if="${gi.reversed}" class="text-success small">Reversed</span>
@@ -123,13 +123,13 @@
     <div class="card"><div class="card-body">
         <h5>Proof of Delivery (POD)</h5>
         <p class="muted small">POD hanya mengubah status pengiriman. Tidak membuat transaksi inventory dan tidak mengurangi stok.</p>
-        <form method="post" th:action="@{/ui/sales/do/{id}/delivered(id=${id})}" th:if="${status == 'SHIPPED'}">
+        <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/delivered(id=${id})}" th:if="${status == 'SHIPPED'}">
             <div class="mb-2"><label class="form-label">Nomor / Referensi POD</label><input class="form-control" name="podReference" maxlength="100" th:value="${podReference}"></div>
             <div class="mb-2"><label class="form-label">Catatan penerimaan</label><textarea class="form-control" name="podRemarks" rows="2" th:text="${podRemarks}"></textarea></div>
-            <button class="btn btn-primary" type="submit">Konfirmasi Delivered / POD</button>
+            <button data-ui-mutate class="btn btn-primary" type="submit">Konfirmasi Delivered / POD</button>
         </form>
-        <form method="post" th:action="@{/ui/sales/do/{id}/close(id=${id})}" th:if="${status == 'DELIVERED'}">
-            <button class="btn btn-dark" type="submit">Close DO</button>
+        <form data-ui-mutate method="post" th:action="@{/ui/sales/do/{id}/close(id=${id})}" th:if="${status == 'DELIVERED'}">
+            <button data-ui-mutate class="btn btn-dark" type="submit">Close DO</button>
         </form>
         <div th:if="${status == 'CLOSED'}" class="text-success">DO sudah Closed.</div>
     </div></div>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -28,7 +28,7 @@
                             <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.code + ' - ' + w.name}" th:selected="${w.id == selectedWh}"></option>
                         </select>
                     </div>
-                    <button type="submit" class="erp-btn erp-btn-primary" style="padding:6px 15px;">Tampilkan</button>
+                    <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding:6px 15px;">Tampilkan</button>
                 </form>
 
                 <div style="overflow-x:auto;">

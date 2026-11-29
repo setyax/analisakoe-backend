@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -26,7 +26,7 @@
                 
                 <!-- RINGKASAN SALDO BANK -->
                 <h4 style="margin-top:0; margin-bottom:5px;">Saldo Kas & Bank Saat Ini</h4>
-                <table class="erp-table" style="margin-bottom: 25px; width: 80%;">
+                <table data-erp-list class="erp-table" style="margin-bottom: 25px; width: 80%;">
                     <thead>
                         <tr style="background:#4b5563;">
                             <th style="color:white;">Nama Akun / Bank</th>
@@ -51,7 +51,7 @@
 
                 <!-- DAFTAR TRANSAKSI -->
                 <h4 style="margin-top:0; margin-bottom:5px;">Riwayat Transaksi</h4>
-                <table class="erp-table" style="margin-bottom: 15px;">
+                <table data-erp-list class="erp-table" style="margin-bottom: 15px;">
                     <thead>
                         <tr style="background:#4b5563;">
                             <th style="color:white;">No. Dokumen</th>
@@ -87,10 +87,10 @@
                                 <div class="cb-actions">
                                     <a th:href="@{|/ui/finance/cashbank/${t.id}|}" class="cb-act" style="background:#3b82f6;">View</a>
                                     <a th:if="${t.status != 'VOID'}" th:href="@{|/ui/finance/cashbank/${t.id}/edit|}" class="cb-act" style="background:#f59e0b;">Edit</a>
-                                    <form th:if="${t.status != 'VOID'}" th:action="@{|/ui/finance/cashbank/${t.id}/void|}" method="post" style="display:contents;">
+                                    <form data-ui-mutate th:if="${t.status != 'VOID'}" th:action="@{|/ui/finance/cashbank/${t.id}/void|}" method="post" style="display:contents;">
                                         <a href="#" role="button" class="cb-act" style="background:#64748b;" onclick="if (confirm('VOID transaksi ini? Untuk MODAL, jurnal akan dibalik secara otomatis.')) { this.closest('form').submit(); } return false;">Void</a>
                                     </form>
-                                    <form th:if="${t.status == 'VOID'}" th:action="@{|/ui/finance/cashbank/${t.id}/delete|}" method="post" style="display:contents;">
+                                    <form data-ui-mutate th:if="${t.status == 'VOID'}" th:action="@{|/ui/finance/cashbank/${t.id}/delete|}" method="post" style="display:contents;">
                                         <a href="#" role="button" class="cb-act" style="background:#dc2626;" onclick="if (confirm('Hapus transaksi VOID ini permanen?')) { this.closest('form').submit(); } return false;">Hapus</a>
                                     </form>
                                 </div>

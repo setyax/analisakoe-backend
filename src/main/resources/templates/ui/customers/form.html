@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div th:if="${error}" class="error-msg" th:text="${error}"></div>
             <article>
                 <h2 th:text="${pageTitle}"></h2>
-                <form th:action="${isNew} ? @{/ui/customers} : @{'/ui/customers/' + ${customer.id}}" method="post">
+                <form data-ui-mutate th:action="${isNew} ? @{/ui/customers} : @{'/ui/customers/' + ${customer.id}}" method="post">
                     <div class="grid">
                         <label>Code
                             <input type="text" name="code" th:value="${customer.code}" required maxlength="20">
@@ -50,7 +50,7 @@
                         </select>
                     </label>
                     <div style="display:flex; gap:0.5rem; margin-top:1rem;">
-                        <button type="submit" th:text="${isNew} ? 'Simpan' : 'Update'">Simpan</button>
+                        <button data-ui-mutate type="submit" th:text="${isNew} ? 'Simpan' : 'Update'">Simpan</button>
                         <a th:href="@{/ui/customers}" role="button" class="secondary">Batal</a>
                     </div>
                 </form>

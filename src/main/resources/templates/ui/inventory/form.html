@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -9,7 +9,7 @@
         <section class="app-content">
             <article>
                 <h2>Buat Transaksi Inventory</h2>
-                <form th:action="@{/ui/inventory/transactions}" method="post">
+                <form data-ui-mutate th:action="@{/ui/inventory/transactions}" method="post">
                     <div class="grid">
                         <label>Tipe Transaksi
                             <select name="docType" required>
@@ -59,7 +59,7 @@
                     <button type="button" class="secondary" onclick="addRow()" style="margin-bottom: 2rem;">+ Tambah Baris</button>
 
                     <div style="display:flex; gap:0.5rem;">
-                        <button type="submit">Simpan & Update Stok</button>
+                        <button data-ui-mutate type="submit">Simpan & Update Stok</button>
                         <a th:href="@{/ui/inventory/transactions}" role="button" class="secondary">Batal</a>
                     </div>
                 </form>

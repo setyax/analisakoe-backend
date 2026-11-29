@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -28,12 +28,12 @@
                         <input type="search" name="q" th:value="${q}" placeholder="Search by item name..." style="margin:4px 0 0 0;">
                     </label>
                     <input type="hidden" name="size" value="20">
-                    <button type="submit" class="erp-btn-sm">Search</button>
+                    <button data-ui-mutate type="submit" class="erp-btn-sm">Search</button>
                     <a th:href="@{/ui/items}" class="erp-btn-sm" style="text-decoration:none; background:#64748b;">Reset</a>
                 </form>
 
                 <div style="overflow-x:auto; width:100%;">
-                    <table class="erp-table" style="min-width:1250px; margin-bottom:15px;">
+                    <table data-erp-list class="erp-table" style="min-width:1250px; margin-bottom:15px;">
                         <thead>
                         <tr>
                             <th style="width:55px;">No.</th>

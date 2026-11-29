@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background-color: #f8fafc; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
 <div class="app-layout">
@@ -35,7 +35,7 @@
                 <div class="chart-card" style="margin-bottom: 30px; animation-delay: 0.5s;">
                     <h4 style="margin:0 0 20px 0; font-size: 18px; font-weight: 600; color: #1e293b;">📋 Perlu Tindakan</h4>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
-                        <a th:href="@{/ui/sales/order}" style="text-decoration:none;">
+                        <a th:href="@{/ui/sales/orders}" style="text-decoration:none;">
                             <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:18px; text-align:center; cursor:pointer; transition:all .2s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='none'">
                                 <div style="font-size:30px; font-weight:700; color:#c2410c;" th:text="${soDraft}">0</div>
                                 <div style="color:#9a3412; font-size:13px; font-weight:600; margin-top:5px;">Sales Order Draft</div>

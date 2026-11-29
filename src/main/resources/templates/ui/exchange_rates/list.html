@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -17,7 +17,7 @@
                     <a th:href="@{/ui/exchange-rates/new}" class="erp-btn-sm" style="text-decoration:none;">Insert</a>
                 </div>
 
-                <table class="erp-table" style="margin-bottom:15px;">
+                <table data-erp-list class="erp-table" style="margin-bottom:15px;">
                     <thead>
                     <tr>
                         <th style="width:55px;">No.</th>

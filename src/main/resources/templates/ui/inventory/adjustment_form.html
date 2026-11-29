@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -24,7 +24,7 @@
                 <div th:if="${error}" class="error-msg"
                      th:text="${error}"></div>
 
-                <form th:action="@{/ui/inventory/adjustment}"
+                <form data-ui-mutate th:action="@{/ui/inventory/adjustment}"
                       method="post"
                       id="adjustmentForm"
                       onsubmit="return validateAdjustmentForm();">
@@ -168,7 +168,7 @@
 
                     <div style="border-top:1px solid #a0a0a0; padding-top:15px;">
 
-                        <button type="submit"
+                        <button data-ui-mutate type="submit"
                                 class="erp-btn erp-btn-primary"
                                 style="padding:8px 30px;">
                             Simpan Adjustment
@@ -217,13 +217,13 @@
                                     <span th:if="${h.status == 'VOID'}" style="background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:bold;">VOID</span>
                                 </td>
                                 <td style="text-align:center; white-space:nowrap;">
-                                    <form th:if="${h.status != 'VOID'}" th:action="@{/ui/inventory/adjustment/{id}/void(id=${h.id})}" method="post" style="display:inline; margin:0;"
+                                    <form data-ui-mutate th:if="${h.status != 'VOID'}" th:action="@{/ui/inventory/adjustment/{id}/void(id=${h.id})}" method="post" style="display:inline; margin:0;"
                                           onsubmit="return confirm('VOID adjustment ini? Stok & jurnal akan dibalik otomatis.');">
-                                        <button type="submit" style="background:#f59e0b; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; margin-right:3px;">Void</button>
+                                        <button data-ui-mutate type="submit" style="background:#f59e0b; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; margin-right:3px;">Void</button>
                                     </form>
-                                    <form th:if="${h.status == 'VOID'}" th:action="@{/ui/inventory/adjustment/{id}/delete(id=${h.id})}" method="post" style="display:inline; margin:0;"
+                                    <form data-ui-mutate th:if="${h.status == 'VOID'}" th:action="@{/ui/inventory/adjustment/{id}/delete(id=${h.id})}" method="post" style="display:inline; margin:0;"
                                           onsubmit="return confirm('Hapus adjustment ini beserta dokumen penyeimbangnya?');">
-                                        <button type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
+                                        <button data-ui-mutate type="submit" style="background:#ef4444; color:white; border:none; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">Hapus</button>
                                     </form>
                                 </td>
                             </tr>

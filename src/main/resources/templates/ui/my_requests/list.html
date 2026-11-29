@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -15,7 +15,7 @@
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
-                <table class="erp-table" style="margin-bottom: 15px; table-layout: fixed;">
+                <table data-erp-list class="erp-table" style="margin-bottom: 15px; table-layout: fixed;">
                     <thead>
                         <tr>
                             <th style="width: 100px;">Tanggal</th>
@@ -44,13 +44,13 @@
                             <td class="row-actions">
                                 <a th:href="@{/ui/my-requests/{id}/detail(id=${p.id})}" class="row-btn row-btn-detail">Detail</a>
                                 <a th:if="${p.status == 'DRAFT'}" th:href="@{/ui/my-requests/{id}/edit(id=${p.id})}" class="row-btn row-btn-edit">Edit</a>
-                                <form th:if="${p.status == 'DRAFT'}" th:action="@{/ui/my-requests/{id}/cancel(id=${p.id})}" method="post" style="margin:0;"
+                                <form data-ui-mutate th:if="${p.status == 'DRAFT'}" th:action="@{/ui/my-requests/{id}/cancel(id=${p.id})}" method="post" style="margin:0;"
                                       onsubmit="return confirm('Batalkan permintaan ini?')">
-                                    <button type="submit" class="row-btn row-btn-cancel">Cancel</button>
+                                    <button data-ui-mutate type="submit" class="row-btn row-btn-cancel">Cancel</button>
                                 </form>
-                                <form th:if="${p.status == 'DRAFT' or p.status == 'CANCELLED'}" th:action="@{/ui/my-requests/{id}/delete(id=${p.id})}" method="post" style="margin:0;"
+                                <form data-ui-mutate th:if="${p.status == 'DRAFT' or p.status == 'CANCELLED'}" th:action="@{/ui/my-requests/{id}/delete(id=${p.id})}" method="post" style="margin:0;"
                                       onsubmit="return confirm('Hapus permintaan ini?')">
-                                    <button type="submit" class="row-btn row-btn-delete">Hapus</button>
+                                    <button data-ui-mutate type="submit" class="row-btn row-btn-delete">Hapus</button>
                                 </form>
                             </td>
                         </tr>

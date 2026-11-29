@@ -1,167 +1,21 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:fragment="head(title)">
+<html lang="id" xmlns:th="http://www.thymeleaf.org" th:fragment="head(title)">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="AnalisaKoe ERP — purchasing, sales, inventory, finance, dan HR dalam satu konteks tenant/company.">
+    <meta name="ui-guard" th:attr="content=${session.user != null ? 'true' : 'false'}" content="false">
+    <meta name="ui-readonly" th:attr="content=${uiReadOnly ?: false}" content="false">
+    <meta name="ui-canwrite" th:attr="content=${uiCanWrite ?: true}" content="true">
     <title th:text="${title} + ' - AnalisaKoe'">AnalisaKoe</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <link rel="stylesheet" th:href="@{/css/erp-style.css}">
+    <link rel="stylesheet" th:href="@{/css/ui-components.css}">
     <script src="https://unpkg.com/htmx.org@2.0.3"></script>
-    <!-- CUSTOM ELEGANT THEME -->
-    <style>
-        /* Reset Layout agar tidak mengambang */
-        body, html { margin: 0; padding: 0; background-color: #f1f5f9 !important; }
-        .app-layout { display: flex; height: 100vh; overflow: hidden; padding: 0 !important; margin: 0 !important; background-color: #f1f5f9; }
-        .app-sidebar { margin: 0 !important; border-radius: 0 !important; }
-        
-        /* Area Konten Utama (ringkas) */
-        .app-main { flex-grow: 1; display: flex; flex-direction: column; height: 100vh; overflow-y: auto; padding: 0 !important; }
-        .app-content { padding: 14px !important; flex-grow: 1; }
-        
-        /* Container Putih Bersih (ringkas) */
-        .erp-container { 
-            background: #ffffff !important; 
-            border-radius: 8px !important; 
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
-            border: none !important;
-            padding: 14px !important;
-            margin: 0 !important;
-        }
-
-        /* Tabel Elegan (ringkas) */
-        .erp-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-        .erp-table th { 
-            background-color: #1e293b !important;
-            color: #ffffff !important; 
-            padding: 7px 10px !important; 
-            text-align: left; 
-            font-weight: 600;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-        }
-        .erp-table td { 
-            padding: 6px 10px !important; 
-            border-bottom: 1px solid #e2e8f0 !important; 
-            color: #334155;
-            font-size: 13px;
-        }
-        .erp-table tr:hover td { background-color: #f8fafc; }
-
-        /* Tombol Elegan (ringkas) */
-        .erp-btn { 
-            padding: 6px 12px !important; 
-            border-radius: 5px !important; 
-            font-weight: 600 !important; 
-            transition: all 0.2s; 
-            border: none !important; 
-            cursor: pointer;
-            font-size: 12px !important;
-        }
-        .erp-btn-primary { background-color: #3b82f6 !important; color: white !important; }
-        .erp-btn-primary:hover { background-color: #2563eb !important; }
-        
-        .erp-btn-sm { 
-            padding: 5px 12px !important; 
-            font-size: 12px !important; 
-            border-radius: 4px !important; 
-            border: none; 
-            cursor: pointer;
-        }
-
-        /* Form Grid */
-        .erp-form-grid { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; margin-bottom: 20px; }
-        .erp-form-grid label { font-weight: 600; color: #475569; font-size: 14px; }
-        .erp-form-grid input, .erp-form-grid select { 
-            padding: 7px 10px !important; 
-            border: 1px solid #cbd5e1 !important; 
-            border-radius: 5px !important; 
-            font-size: 13px !important;
-            width: 100%;
-            box-sizing: border-box;
-        }
-        .erp-form-grid input:focus, .erp-form-grid select:focus { outline: none; border-color: #3b82f6 !important; box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
-
-        /* Header Top Bar (ringkas) */
-        .app-header { 
-            background: #ffffff !important; 
-            padding: 10px 14px !important; 
-            border-bottom: 1px solid #e2e8f0 !important; 
-            display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05) !important;
-        }
-
-        /* ===================== SIDEBAR RINGKAS + COLLAPSE ===================== */
-        #appSidebar { width: 205px !important; min-width: 205px !important; transition: width .15s ease; }
-        #appSidebar .sidebar-brand { padding: 14px 14px !important; font-size: 16px !important; }
-        #appSidebar li[onclick] { padding: 9px 14px !important; font-size: 11px !important; }
-        #appSidebar ul li a { padding: 6px 12px 6px 32px !important; font-size: 12.5px !important; }
-        #appSidebar ul li a i { width: 17px !important; font-size: 12px !important; }
-        #appSidebar ul ul { margin-left: 0 !important; }
-
-        /* Mode sidebar disembunyikan */
-        body.sidebar-hidden #appSidebar { display: none !important; }
-
-        #sidebarToggle {
-            background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px;
-            padding: 5px 10px; cursor: pointer; font-size: 14px; color: #334155;
-            margin-right: 12px; line-height: 1;
-        }
-        #sidebarToggle:hover { background: #e2e8f0; }
-    </style>    <!-- === GLOBAL ROW SELECTION HIGHLIGHT === -->
-    <style>
-        /* Style untuk radio button agar tampil sebagai bulatan yang jelas */
-        table input[type="radio"] {
-            appearance: none;
-            -webkit-appearance: none;
-            width: 18px !important;
-            height: 18px !important;
-            border: 2px solid #94a3b8;
-            border-radius: 50%;
-            background-color: #ffffff;
-            cursor: pointer;
-            position: relative;
-            transition: all 0.2s ease;
-            vertical-align: middle;
-            margin: 0;
-        }
-        table input[type="radio"]:hover {
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-        }
-        table input[type="radio"]:checked {
-            border-color: #2563eb;
-            background-color: #2563eb;
-        }
-        table input[type="radio"]:checked::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #ffffff;
-        }
-        
-        /* Highlight baris yang dipilih */
-        tr.row-selected-highlight td {
-            background-color: #dbeafe !important;
-            border-top: 2px solid #3b82f6 !important;
-            border-bottom: 2px solid #3b82f6 !important;
-            font-weight: 600;
-        }
-        tr.row-selected-highlight td:first-child {
-            border-left: 2px solid #3b82f6 !important;
-        }
-        tr.row-selected-highlight td:last-child {
-            border-right: 2px solid #3b82f6 !important;
-        }
-    </style>
-    <script>
+    <!-- Komponen UI (tabel, toast, modal, drawer) ada di ui-components.css -->
+<script>
         document.addEventListener('DOMContentLoaded', function() {
             // Delegasi event: setiap kali radio button diklik
             document.addEventListener('click', function(e) {
@@ -187,27 +41,12 @@
     </script>
     <!-- === END GLOBAL ROW SELECTION HIGHLIGHT === -->
 <!-- INLINE-PAGINATION-START (tanpa CDN) -->
-<style>
-.erp-pagination-wrap { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; gap: 10px; flex-wrap: wrap; }
-.erp-pagination-wrap input.erp-search { padding: 7px 12px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; min-width: 240px; outline: none; background: #fff; }
-.erp-pagination-wrap input.erp-search:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
-.erp-pagination-wrap select.erp-perpage { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; background: #fff; cursor: pointer; }
-.erp-pagination-info { font-size: 12px; color: #64748b; }
-.erp-pagination-nav { display: flex; gap: 4px; list-style: none; padding: 0; margin: 0; }
-.erp-pagination-nav a { display: inline-block; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; text-decoration: none; color: #334155; background: #fff; cursor: pointer; }
-.erp-pagination-nav a:hover { background: #e2e8f0; border-color: #94a3b8; }
-.erp-pagination-nav a.active { background: #1e293b; color: #fff; border-color: #1e293b; }
-.erp-pagination-nav a.disabled { opacity: 0.4; cursor: not-allowed; }
-.erp-pagination-nav .ellipsis { display: inline-block; padding: 5px 8px; color: #64748b; font-size: 12px; }
-th.erp-sortable { cursor: pointer; user-select: none; }
-th.erp-sortable::after { content: ' ⇅'; opacity: 0.5; font-size: 10px; margin-left: 4px; }
-th.erp-sortable.sort-asc::after { content: ' ▲'; opacity: 1; }
-th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
-</style>
 <script>
 (function(){
     function initPagination(){
-        document.querySelectorAll('table.erp-table:not([data-paginated])').forEach(function(table){
+        document.querySelectorAll('table.erp-table[data-erp-list]:not([data-paginated])').forEach(function(table){
+            // Paginator hanya untuk tabel daftar, bukan tabel di dalam form transaksi.
+            if (table.closest('form')) return;
             var tbody = table.querySelector('tbody');
             if (!tbody) return;
             var allRows = Array.from(tbody.querySelectorAll('tr'));
@@ -244,12 +83,14 @@ th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
         search.type = 'text';
         search.placeholder = '🔍 Cari data...';
         search.className = 'erp-search';
+        search.setAttribute('aria-label', 'Cari data pada tabel ini');
 
         var perPageLabel = document.createElement('div');
         perPageLabel.style.cssText = 'display:flex; align-items:center; gap:5px; font-size:13px; color:#64748b;';
         perPageLabel.appendChild(document.createTextNode('Tampilkan '));
         var perPageSel = document.createElement('select');
         perPageSel.className = 'erp-perpage';
+        perPageSel.setAttribute('aria-label', 'Jumlah baris per halaman');
         [5,10,25,50,100].forEach(function(n){
             var o = document.createElement('option');
             o.value = n; o.text = n;
@@ -268,6 +109,8 @@ th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
         bottom.className = 'erp-pagination-wrap';
         var info = document.createElement('span');
         info.className = 'erp-pagination-info';
+        info.setAttribute('role', 'status');
+        info.setAttribute('aria-live', 'polite');
         var nav = document.createElement('ul');
         nav.className = 'erp-pagination-nav';
         bottom.appendChild(info);
@@ -279,7 +122,10 @@ th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
             if (idx === 0) return;
             if (th.querySelector('input')) return;
             th.classList.add('erp-sortable');
-            th.addEventListener('click', function(){
+            th.setAttribute('role', 'button');
+            th.setAttribute('tabindex', '0');
+            th.setAttribute('aria-label', 'Urutkan berdasarkan ' + th.textContent.trim());
+            var sort = function(){
                 if (state.sortCol === idx) {
                     state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
                 } else {
@@ -290,6 +136,10 @@ th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
                 th.classList.add(state.sortDir === 'asc' ? 'sort-asc' : 'sort-desc');
                 state.page = 1;
                 render();
+            };
+            th.addEventListener('click', sort);
+            th.addEventListener('keydown', function(e){
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); }
             });
         });
 
@@ -404,17 +254,146 @@ th.erp-sortable.sort-desc::after { content: ' ▼'; opacity: 1; }
 </script>
 <!-- INLINE-PAGINATION-END -->
 <script>
-    /* Toggle hide/unhide sidebar — persist di localStorage */
+    /* Sidebar: drawer di layar kecil, sembunyi permanen di desktop */
     (function(){
         document.addEventListener('DOMContentLoaded', function(){
             var btn = document.getElementById('sidebarToggle');
             if (!btn) return;
-            if (localStorage.getItem('sidebar-hidden') === '1') {
+            btn.setAttribute('aria-controls', 'appSidebar');
+
+            var backdrop = document.createElement('div');
+            backdrop.className = 'erp-backdrop';
+            backdrop.hidden = true;
+            document.body.appendChild(backdrop);
+
+            var mq = window.matchMedia('(max-width: 768px)');
+            var sync = function(){
+                var mobile = mq.matches;
+                var open = mobile
+                    ? document.body.classList.contains('sidebar-open')
+                    : !document.body.classList.contains('sidebar-hidden');
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                backdrop.hidden = !(mobile && open);
+            };
+
+            if (!mq.matches && localStorage.getItem('sidebar-hidden') === '1') {
                 document.body.classList.add('sidebar-hidden');
             }
+
             btn.addEventListener('click', function(){
-                var hidden = document.body.classList.toggle('sidebar-hidden');
-                localStorage.setItem('sidebar-hidden', hidden ? '1' : '0');
+                if (mq.matches) {
+                    var open = document.body.classList.toggle('sidebar-open');
+                    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    backdrop.hidden = !open;
+                } else {
+                    var hidden = document.body.classList.toggle('sidebar-hidden');
+                    btn.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+                    localStorage.setItem('sidebar-hidden', hidden ? '1' : '0');
+                }
+            });
+
+            backdrop.addEventListener('click', function(){
+                document.body.classList.remove('sidebar-open');
+                backdrop.hidden = true;
+                btn.setAttribute('aria-expanded', 'false');
+            });
+
+            mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync);
+            sync();
+        });
+    })();
+</script>
+<script>
+    /* Guard mutasi + feedback seragam (toast & modal konfirmasi) */
+    (function(){
+        function meta(name){
+            var el = document.querySelector('meta[name="' + name + '"]');
+            return el ? el.getAttribute('content') : null;
+        }
+
+        window.erpToast = function(message, type){
+            if (!message) return;
+            var host = document.querySelector('.erp-toast-host');
+            if (!host) {
+                host = document.createElement('div');
+                host.className = 'erp-toast-host';
+                host.setAttribute('role', 'status');
+                host.setAttribute('aria-live', 'polite');
+                document.body.appendChild(host);
+            }
+            var toast = document.createElement('div');
+            toast.className = 'erp-toast erp-toast-' + (type || 'info');
+            toast.textContent = message;
+            host.appendChild(toast);
+            setTimeout(function(){ toast.remove(); }, 6000);
+        };
+
+        window.erpConfirm = function(message, onYes, title){
+            var backdrop = document.createElement('div');
+            backdrop.className = 'erp-modal-backdrop';
+            var modal = document.createElement('div');
+            modal.className = 'erp-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            var heading = document.createElement('strong');
+            heading.textContent = title || 'Konfirmasi';
+            var body = document.createElement('p');
+            body.textContent = message;
+            var actions = document.createElement('div');
+            actions.className = 'erp-modal-actions';
+            var cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'erp-modal-cancel';
+            cancel.textContent = 'Batal';
+            var yes = document.createElement('button');
+            yes.type = 'button';
+            yes.className = 'erp-modal-confirm';
+            yes.textContent = 'Ya, lanjutkan';
+            actions.appendChild(cancel);
+            actions.appendChild(yes);
+            modal.appendChild(heading);
+            modal.appendChild(body);
+            modal.appendChild(actions);
+            backdrop.appendChild(modal);
+            document.body.appendChild(backdrop);
+
+            var close = function(){ backdrop.remove(); };
+            cancel.addEventListener('click', close);
+            backdrop.addEventListener('click', function(e){ if (e.target === backdrop) close(); });
+            yes.addEventListener('click', function(){ close(); if (typeof onYes === 'function') onYes(); });
+            yes.focus();
+        };
+
+        document.addEventListener('DOMContentLoaded', function(){
+            // Tandai tombol/link mutasi yang tidak memakai marker eksplisit.
+            document.querySelectorAll('button:not([type="submit"]), a').forEach(function(el){
+                var hint = (el.getAttribute('onclick') || '') + ' ' + (el.getAttribute('href') || '');
+                if (/(save|delete|hapus|post|unpost|void|confirm|approve|reject|process|proses)/i.test(hint)) {
+                    el.setAttribute('data-ui-mutate', '');
+                }
+            });
+
+            var guarded = meta('ui-guard') === 'true';
+            var blocked = meta('ui-readonly') === 'true' || meta('ui-canwrite') === 'false';
+            if (guarded && blocked) {
+                document.querySelectorAll('[data-ui-mutate]').forEach(function(el){
+                    if (el.closest('[data-ui-allow]')) return;
+                    if (el.matches('input, select, textarea, button')) {
+                        el.disabled = true;
+                        el.setAttribute('aria-disabled', 'true');
+                    } else {
+                        el.classList.add('ui-blocked');
+                    }
+                });
+            }
+
+            // Banner error/sukses lama otomatis jadi toast yang diumumkan pembaca layar.
+            document.querySelectorAll('.success-msg, .error-msg, .flash-error-banner, .si-alert').forEach(function(el){
+                if (!el.textContent.trim()) return;
+                el.setAttribute('role', 'status');
+                el.setAttribute('aria-live', 'polite');
+                var isSuccess = el.classList.contains('success-msg');
+                window.erpToast(el.textContent.trim(), isSuccess ? 'success' : 'error');
             });
         });
     })();

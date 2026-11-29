@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -10,7 +10,7 @@
             <div class="erp-container">
                 <h3 style="margin-top:0; margin-bottom:10px;" th:text="${isNew ? '[Master] New Bank Account' : '[Master] Edit Bank Account'}"></h3>
 
-                <form th:action="@{${isNew ? '/ui/master/banks' : '/ui/master/banks/' + bank.id}}" method="post">
+                <form data-ui-mutate th:action="@{${isNew ? '/ui/master/banks' : '/ui/master/banks/' + bank.id}}" method="post">
                     <div class="erp-form-grid">
                         <label>Nama Bank / Kas:</label>
                         <input type="text" name="name" required th:value="${isNew ? '' : bank.name}" placeholder="misal: Bank BCA, Kas Kecil">
@@ -45,7 +45,7 @@
                     </div>
 
                     <div style="margin-top:20px;">
-                        <button type="submit" class="erp-btn erp-btn-primary">Save</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary">Save</button>
                         <a th:href="@{/ui/master/banks}" class="erp-btn" style="text-decoration:none; display:inline-block; padding:8px 20px; margin-left:10px;">Batal</a>
                     </div>
                 </form>

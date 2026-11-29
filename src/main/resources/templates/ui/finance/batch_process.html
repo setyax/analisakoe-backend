@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -20,9 +20,9 @@
                         Ubah transaksi berstatus <strong>CONFIRMED</strong> menjadi <strong>POSTED</strong> 
                         dan buat jurnal otomatis.
                     </p>
-                    <form th:action="@{/ui/finance/batch-process/run}" method="post" 
+                    <form data-ui-mutate th:action="@{/ui/finance/batch-process/run}" method="post" 
                           onsubmit="return confirm('Post semua transaksi CONFIRMED ke POSTED?');">
-                        <button type="submit" style="background:#16a34a; color:white; padding:10px 25px; border:none; border-radius:6px; font-size:14px; font-weight:bold; cursor:pointer;">
+                        <button data-ui-mutate type="submit" style="background:#16a34a; color:white; padding:10px 25px; border:none; border-radius:6px; font-size:14px; font-weight:bold; cursor:pointer;">
                             ✅ Jalankan Batch POST
                         </button>
                     </form>
@@ -36,10 +36,10 @@
                         dan <strong>hapus</strong> jurnal otomatisnya.
                     </p>
                     <!-- Tombol Unpost (Reverse jurnal) -->
-<form th:action="@{/ui/finance/batch-process/unpost}" method="post" 
+<form data-ui-mutate th:action="@{/ui/finance/batch-process/unpost}" method="post" 
       style="display:inline-block; margin-left:10px;"
       onsubmit="return confirm('⚠️ Unpost semua jurnal? Jurnal akan ditandai VOID dan status transaksi dikembalikan ke CONFIRMED.');">
-    <button type="submit" style="background:#f59e0b; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+    <button data-ui-mutate type="submit" style="background:#f59e0b; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
         ↩️ Unpost Batch
     </button>
 </form>
@@ -52,10 +52,10 @@
                         Hanya <strong>menghapus jurnal otomatis</strong> tanpa mengubah status dokumen SI/PI.
                     </p>
                     <!-- Tombol Hapus Semua Jurnal (Untuk Testing) -->
-<form th:action="@{/ui/finance/batch-process/delete-journals}" method="post" 
+<form data-ui-mutate th:action="@{/ui/finance/batch-process/delete-journals}" method="post" 
       style="margin-top: 20px;"
       onsubmit="return confirm('⚠️ PERINGATAN: Hapus SEMUA jurnal? Status transaksi akan dikembalikan ke CONFIRMED.');">
-    <button type="submit" style="background:#dc2626; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+    <button data-ui-mutate type="submit" style="background:#dc2626; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
         🗑️ Hapus Semua Jurnal (Reset Testing)
     </button>
 </form>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -19,7 +19,7 @@
                 <div th:each="group : ${permGrouped}" style="margin-bottom:18px;">
                     <div style="font-weight:bold; font-size:13px; color:#1e293b; text-transform:uppercase; border-bottom:2px solid #1e293b; padding-bottom:4px; margin-bottom:8px;"
                          th:text="${group.key} + ' (' + ${#lists.size(group.value)} + ')'"></div>
-                    <table class="erp-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
+                    <table data-erp-list class="erp-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
                         <thead>
                             <tr style="background:#334155; color:white; text-align:left;">
                                 <th style="width:220px;">KODE</th>

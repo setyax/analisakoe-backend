@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 
 <body>
@@ -70,7 +70,7 @@
 
                 <div class="si-alert" th:if="${error}" th:text="${error}"></div>
 
-                <form th:action="@{/ui/sales/invoices}" method="post" id="siForm">
+                <form data-ui-mutate th:action="@{/ui/sales/invoices}" method="post" id="siForm">
 
                     <!-- ===== Header ===== -->
                     <div class="si-header">
@@ -150,7 +150,7 @@
                     <!-- ===== Aksi ===== -->
                     <div class="si-actions">
                         <a class="si-btn si-btn-secondary" th:href="@{/ui/sales/invoices}">Cancel</a>
-                        <button type="submit" id="btnSubmit" class="si-btn si-btn-primary" disabled>Save Invoice</button>
+                        <button data-ui-mutate type="submit" id="btnSubmit" class="si-btn si-btn-primary" disabled>Save Invoice</button>
                     </div>
 
                 </form>

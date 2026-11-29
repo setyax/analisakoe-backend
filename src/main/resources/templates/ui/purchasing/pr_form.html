@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 
 <body>
@@ -51,7 +51,7 @@
                 <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
 
                 <!-- Action menyesuaikan mode (new vs edit) -->
-                <form th:action="${isNew} ? @{/ui/purchasing/pr} : @{/ui/purchasing/pr/{id}(id=${prId})}" method="post">
+                <form data-ui-mutate th:action="${isNew} ? @{/ui/purchasing/pr} : @{/ui/purchasing/pr/{id}(id=${prId})}" method="post">
 
                     <!-- ===== Header ===== -->
                     <div class="pr-header">
@@ -143,7 +143,7 @@
 
                     <!-- ===== Aksi ===== -->
                     <div class="pr-actions">
-                        <button type="submit" class="pr-btn pr-btn-primary"
+                        <button data-ui-mutate type="submit" class="pr-btn pr-btn-primary"
                                 th:text="${isNew} ? 'Save PR' : 'Update PR'">Save</button>
                         <a class="pr-btn pr-btn-secondary" th:href="@{/ui/purchasing/pr}">Cancel</a>
                     </div>
