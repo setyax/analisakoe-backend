@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface JournalRepository extends JpaRepository<JournalHdr, Long> {
 
@@ -27,4 +28,16 @@ public interface JournalRepository extends JpaRepository<JournalHdr, Long> {
            "WHERE h.docDate BETWEEN :start AND :end " +
            "GROUP BY d.accountId")
     List<Object[]> sumBalancesByDateRange(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    Optional<JournalHdr> findByIdAndTenantIdAndCompanyId(Long id, Long tenantId, Long companyId);
+
+    @Query("SELECT d.accountId, SUM(d.debit), SUM(d.credit) " +
+           "FROM JournalDtl d JOIN d.header h " +
+           "WHERE h.tenantId = :tenantId AND h.companyId = :companyId " +
+           "AND h.status = 'POSTED' AND h.docDate BETWEEN :start AND :end " +
+           "GROUP BY d.accountId")
+    List<Object[]> sumBalancesByDateRangeScoped(@Param("start") LocalDate start,
+                                                @Param("end") LocalDate end,
+                                                @Param("tenantId") Long tenantId,
+                                                @Param("companyId") Long companyId);
 }

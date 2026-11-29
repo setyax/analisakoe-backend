@@ -32,20 +32,20 @@ public class ChartOfAccountService {
     @Transactional(readOnly = true)
     public PageResponse<ChartOfAccountResponse> list(String search, Pageable pageable) {
         Page<ChartOfAccount> page = (search == null || search.isBlank())
-            ? repo.findByTenantId(tenant(), pageable)
-            : repo.findByTenantIdAndNameContainingIgnoreCase(tenant(), search, pageable);
+            ? repo.findByTenantIdAndCompanyId(tenant(), company(), pageable)
+            : repo.findByTenantIdAndCompanyIdAndNameContainingIgnoreCase(tenant(), company(), search, pageable);
         return PageResponse.of(page.map(ChartOfAccountResponse::from));
     }
 
     @Transactional(readOnly = true)
     public ChartOfAccountResponse get(Long id) {
-        return ChartOfAccountResponse.from(repo.findByIdAndTenantId(id, tenant())
+        return ChartOfAccountResponse.from(repo.findByIdAndTenantIdAndCompanyId(id, tenant(), company())
             .orElseThrow(() -> new EntityNotFoundException("COA tidak ditemukan: " + id)));
     }
 
     @Transactional(readOnly = true)
     public List<ChartOfAccountResponse> listHeaders() {
-        return repo.findByTenantIdAndIsHeaderTrue(tenant()).stream()
+        return repo.findByTenantIdAndCompanyIdAndIsHeaderTrue(tenant(), company()).stream()
             .map(ChartOfAccountResponse::from).toList();
     }
 
@@ -63,7 +63,7 @@ public class ChartOfAccountService {
 
     @Transactional
     public ChartOfAccountResponse update(Long id, ChartOfAccountRequest req) {
-        ChartOfAccount e = repo.findByIdAndTenantId(id, tenant())
+        ChartOfAccount e = repo.findByIdAndTenantIdAndCompanyId(id, tenant(), company())
             .orElseThrow(() -> new EntityNotFoundException("COA tidak ditemukan: " + id));
         apply(e, req);
         return ChartOfAccountResponse.from(repo.save(e));
@@ -71,8 +71,9 @@ public class ChartOfAccountService {
 
     @Transactional
     public void delete(Long id) {
-        if (!repo.existsById(id)) throw new EntityNotFoundException("COA tidak ditemukan");
-        repo.deleteById(id);
+        ChartOfAccount e = repo.findByIdAndTenantIdAndCompanyId(id, tenant(), company())
+            .orElseThrow(() -> new EntityNotFoundException("COA tidak ditemukan"));
+        repo.delete(e);
     }
 
     private void apply(ChartOfAccount e, ChartOfAccountRequest req) {

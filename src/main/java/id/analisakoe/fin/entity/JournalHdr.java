@@ -15,6 +15,7 @@ public class JournalHdr {
     private String remarks;
     @Column(name = "ref_type") private String refType;
     @Column(name = "ref_id") private Long refId;
+    @Column(name = "status") private String status;
 
     @OneToMany(mappedBy = "header", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<JournalDtl> details = new ArrayList<>();
@@ -27,6 +28,7 @@ public class JournalHdr {
     public String getRemarks() { return remarks; } public void setRemarks(String v) { this.remarks = v; }
     public String getRefType() { return refType; } public void setRefType(String v) { this.refType = v; }
     public Long getRefId() { return refId; } public void setRefId(Long v) { this.refId = v; }
+    public String getStatus() { return status; } public void setStatus(String v) { this.status = v; }
     public Long getTenantId() { return tenantId; } public void setTenantId(Long v) { this.tenantId = v; }
     public Long getCompanyId() { return companyId; } public void setCompanyId(Long v) { this.companyId = v; }
     public List<JournalDtl> getDetails() { return details; }

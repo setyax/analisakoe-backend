@@ -42,6 +42,8 @@ public class UiBalanceSheetController {
 
         LocalDate end = (endDate != null && !endDate.isEmpty()) ? LocalDate.parse(endDate) : LocalDate.now();
         model.addAttribute("endDate", end);
+        Long tenantId = user.getTenantId();
+        Long companyId = user.getActiveCompanyId();
 
         List<Map<String, Object>> assets = new ArrayList<>();
         List<Map<String, Object>> liabilities = new ArrayList<>();
@@ -57,11 +59,16 @@ public class UiBalanceSheetController {
                          "JOIN fin.journal_dtl d ON d.account_id = a.id " +
                          "JOIN fin.journal_hdr h ON h.id = d.header_id " +
                          "WHERE h.status = 'POSTED' AND h.doc_date <= :end " +
+                          "AND h.tenant_id = :tenantId AND h.company_id = :companyId " +
+                          "AND a.tenant_id = :tenantId AND a.company_id = :companyId " +
                          "GROUP BY a.code, a.name ORDER BY a.code";
 
             @SuppressWarnings("unchecked")
             List<Object[]> results = em.createNativeQuery(sql)
-                .setParameter("end", end).getResultList();
+                .setParameter("end", end)
+                .setParameter("tenantId", tenantId)
+                .setParameter("companyId", companyId)
+                .getResultList();
 
             for (Object[] row : results) {
                 String code = (String) row[0];

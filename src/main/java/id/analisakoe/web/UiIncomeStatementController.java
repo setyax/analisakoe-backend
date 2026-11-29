@@ -45,6 +45,8 @@ public class UiIncomeStatementController {
         LocalDate end = (endDate != null && !endDate.isEmpty()) ? LocalDate.parse(endDate) : LocalDate.now();
         model.addAttribute("startDate", start);
         model.addAttribute("endDate", end);
+        Long tenantId = user.getTenantId();
+        Long companyId = user.getActiveCompanyId();
 
         List<Map<String, Object>> pendapatan = new ArrayList<>();
         List<Map<String, Object>> beban = new ArrayList<>();
@@ -58,12 +60,16 @@ public class UiIncomeStatementController {
                          "JOIN fin.journal_dtl d ON d.account_id = a.id " +
                          "JOIN fin.journal_hdr h ON h.id = d.header_id " +
                          "WHERE h.status = 'POSTED' AND h.doc_date BETWEEN :start AND :end " +
+                          "AND h.tenant_id = :tenantId AND h.company_id = :companyId " +
+                          "AND a.tenant_id = :tenantId AND a.company_id = :companyId " +
                          "AND (a.code LIKE '4%' OR a.code LIKE '5%' OR a.code LIKE '6%' OR a.code LIKE '8%') " +
                          "GROUP BY a.code, a.name ORDER BY a.code";
 
             @SuppressWarnings("unchecked")
             List<Object[]> results = em.createNativeQuery(sql)
-                .setParameter("start", start).setParameter("end", end).getResultList();
+                .setParameter("start", start).setParameter("end", end)
+                .setParameter("tenantId", tenantId).setParameter("companyId", companyId)
+                .getResultList();
 
             for (Object[] row : results) {
                 String code = (String) row[0];

@@ -1,9 +1,11 @@
 package id.analisakoe.fin.service;
 
+import id.analisakoe.context.ContextService;
 import id.analisakoe.fin.dto.ReportLineDto;
 import id.analisakoe.fin.entity.ChartOfAccount;
 import id.analisakoe.fin.repository.ChartOfAccountRepository;
 import id.analisakoe.fin.repository.JournalRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,17 +20,21 @@ import java.util.stream.Collectors;
 public class ReportService {
     private final JournalRepository journalRepo;
     private final ChartOfAccountRepository coaRepo;
+    private final ContextService context;
 
-    public ReportService(JournalRepository journalRepo, ChartOfAccountRepository coaRepo) {
+    public ReportService(JournalRepository journalRepo, ChartOfAccountRepository coaRepo, ContextService context) {
         this.journalRepo = journalRepo;
         this.coaRepo = coaRepo;
+        this.context = context;
     }
 
     @Transactional(readOnly = true)
     public List<ReportLineDto> generateReport(LocalDate start, LocalDate end) {
-        List<Object[]> results = journalRepo.sumBalancesByDateRange(start, end);
-        
-        Map<Long, ChartOfAccount> coaMap = coaRepo.findAll().stream()
+        Long tenantId = context.tenantId();
+        Long companyId = context.companyId();
+        List<Object[]> results = journalRepo.sumBalancesByDateRangeScoped(start, end, tenantId, companyId);
+
+        Map<Long, ChartOfAccount> coaMap = coaRepo.findByTenantIdAndCompanyId(tenantId, companyId, Pageable.unpaged()).stream()
             .collect(Collectors.toMap(ChartOfAccount::getId, c -> c));
 
         List<ReportLineDto> report = new ArrayList<>();

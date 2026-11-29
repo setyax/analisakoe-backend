@@ -40,6 +40,8 @@ public class UiSubsidiaryLedgerController {
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
 
         LocalDate today = LocalDate.now();
+        Long tenantId = user.getTenantId();
+        Long companyId = user.getActiveCompanyId();
 
         // --- 1. QUERY AR (PIUTANG) ---
         String sqlAR = "SELECT c.name AS customer, si.doc_no, si.invoice_date, si.due_date, si.total_amount " +
@@ -47,13 +49,16 @@ public class UiSubsidiaryLedgerController {
                        "JOIN md.customer c ON c.id = si.customer_id " +
                        "JOIN fin.journal_hdr jh ON jh.ref_type = 'SALES_INVOICE' AND jh.ref_id = si.id " +
                        "WHERE jh.status = 'POSTED' AND si.status != 'VOID' " +
+                        "AND si.tenant_id = :tenantId AND si.company_id = :companyId " +
+                        "AND jh.tenant_id = :tenantId AND jh.company_id = :companyId " +
                        "ORDER BY c.name, si.invoice_date";
 
         List<Map<String, Object>> arList = new ArrayList<>();
         BigDecimal totalAR = BigDecimal.ZERO;
 
         @SuppressWarnings("unchecked")
-        List<Object[]> arResults = em.createNativeQuery(sqlAR).getResultList();
+        List<Object[]> arResults = em.createNativeQuery(sqlAR)
+            .setParameter("tenantId", tenantId).setParameter("companyId", companyId).getResultList();
         for (Object[] row : arResults) {
             String customer = (String) row[0];
             String docNo = (String) row[1];
@@ -82,13 +87,16 @@ public class UiSubsidiaryLedgerController {
                        "JOIN md.supplier s ON s.id = pi.supplier_id " +
                        "JOIN fin.journal_hdr jh ON jh.ref_type = 'PURCHASE_INVOICE' AND jh.ref_id = pi.id " +
                        "WHERE jh.status = 'POSTED' AND pi.status != 'VOID' " +
+                        "AND pi.tenant_id = :tenantId AND pi.company_id = :companyId " +
+                        "AND jh.tenant_id = :tenantId AND jh.company_id = :companyId " +
                        "ORDER BY s.name, pi.invoice_date";
 
         List<Map<String, Object>> apList = new ArrayList<>();
         BigDecimal totalAP = BigDecimal.ZERO;
 
         @SuppressWarnings("unchecked")
-        List<Object[]> apResults = em.createNativeQuery(sqlAP).getResultList();
+        List<Object[]> apResults = em.createNativeQuery(sqlAP)
+            .setParameter("tenantId", tenantId).setParameter("companyId", companyId).getResultList();
         for (Object[] row : apResults) {
             String supplier = (String) row[0];
             String docNo = (String) row[1];

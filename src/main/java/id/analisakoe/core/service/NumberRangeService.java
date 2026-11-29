@@ -6,6 +6,7 @@ import id.analisakoe.core.repository.NumberRangeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 
@@ -19,13 +20,23 @@ public class NumberRangeService {
         this.context = context;
     }
 
+    /** Nomor untuk company aktif dan tanggal dokumen hari ini. */
     @Transactional
     public String generate(String docType, String prefix) {
-        String period = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
-        
-        Long tenantId = context.tenantId();
-        NumberRange nr = repo.findForUpdate(tenantId, docType, period)
-            .orElseGet(() -> repo.save(new NumberRange(tenantId, docType, prefix, period, 0)));
+        return generate(docType, prefix, LocalDate.now(), context.tenantId(), context.companyId());
+    }
+
+    /**
+     * Nomor dokumen per tenant + company + periode dokumen.
+     * Memakai PESSIMISTIC_WRITE agar tidak ada duplikat saat transaksi konkuren.
+     */
+    @Transactional
+    public String generate(String docType, String prefix, LocalDate documentDate,
+                           Long tenantId, Long companyId) {
+        String period = YearMonth.from(documentDate).format(DateTimeFormatter.ofPattern("yyyyMM"));
+
+        NumberRange nr = repo.findForUpdate(tenantId, companyId, docType, period)
+            .orElseGet(() -> repo.save(new NumberRange(tenantId, companyId, docType, prefix, period, 0)));
 
         nr.setCurrentNumber(nr.getCurrentNumber() + 1);
         repo.save(nr);

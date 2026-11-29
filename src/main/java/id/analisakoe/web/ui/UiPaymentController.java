@@ -3,6 +3,7 @@ package id.analisakoe.web.ui;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import id.analisakoe.context.ContextService;
+import id.analisakoe.core.service.NumberRangeService;
 import id.analisakoe.web.ui.SessionInterceptor;
 import id.analisakoe.web.ui.SessionUser;
 
@@ -29,6 +30,9 @@ public class UiPaymentController {
 
     @Autowired
     private ContextService context;
+
+    @Autowired
+    private NumberRangeService numberRangeService;
 
     private final MenuService menuService;
 
@@ -223,8 +227,10 @@ public class UiPaymentController {
             // 2. VALIDASI KRITIS: Semua invoice harus milik customer yang dipilih
             for (Long invId : invoiceIds) {
                 Object[] owner = (Object[]) em.createNativeQuery(
-                    "SELECT customer_id, doc_no FROM sal.sales_invoice_hdr WHERE id = :id")
-                    .setParameter("id", invId).getSingleResult();
+                    "SELECT customer_id, doc_no FROM sal.sales_invoice_hdr " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", invId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getSingleResult();
 
                 Long invCustomerId = owner[0] != null ? ((Number) owner[0]).longValue() : null;
                 String invDocNo = owner[1] != null ? owner[1].toString() : "?";
@@ -239,8 +245,11 @@ public class UiPaymentController {
             // 3. COA Bank & Piutang
             Long accBank = null;
             try {
-                Object r = em.createNativeQuery("SELECT coa_id FROM fin.bank_account WHERE id = :id")
-                    .setParameter("id", bankId).getSingleResult();
+                Object r = em.createNativeQuery(
+                        "SELECT coa_id FROM fin.bank_account " +
+                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", bankId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getSingleResult();
                 if (r != null) accBank = ((Number) r).longValue();
             } catch (Exception ignore) { }
 
@@ -252,7 +261,7 @@ public class UiPaymentController {
             }
 
             // 4. Insert cash_bank_trx (header)
-            String docNo = "RCPT-" + System.currentTimeMillis();
+            String docNo = numberRangeService.generate("CUSTOMER_RECEIPT", "RCPT", docDate, tenantId, compId);
             Long cashTrxId = ((Number) em.createNativeQuery(
                 "INSERT INTO fin.cash_bank_trx " +
                 "(tenant_id, company_id, doc_no, doc_date, trx_type, bank_id, amount, remarks, status, " +
@@ -267,7 +276,8 @@ public class UiPaymentController {
                 .setParameter("customerId", customerId)
                 .setParameter("method", paymentMethod != null ? paymentMethod : "TRANSFER")
                 .setParameter("refNo", refNo)
-                .setParameter("tenantId", context.tenantId()).getSingleResult()).longValue();
+                .setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .getSingleResult()).longValue();
 
             // 5. Loop invoice: alokasi & update
             for (int i = 0; i < invoiceIds.size(); i++) {
@@ -276,8 +286,10 @@ public class UiPaymentController {
                 if (payAmt == null || payAmt.compareTo(BigDecimal.ZERO) <= 0) continue;
 
                 Object[] inv = (Object[]) em.createNativeQuery(
-                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM sal.sales_invoice_hdr WHERE id = :id")
-                    .setParameter("id", invId).getSingleResult();
+                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM sal.sales_invoice_hdr " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", invId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getSingleResult();
                 BigDecimal total = new BigDecimal(inv[0].toString());
                 BigDecimal paid = new BigDecimal(inv[1].toString());
                 BigDecimal outstanding = total.subtract(paid);
@@ -294,8 +306,10 @@ public class UiPaymentController {
                 BigDecimal newPaid = paid.add(payAmt);
                 String newStatus = newPaid.compareTo(total) >= 0 ? "PAID" : "PARTIAL";
                 em.createNativeQuery(
-                    "UPDATE sal.sales_invoice_hdr SET paid_amount = :paid, status = :status WHERE id = :id")
+                    "UPDATE sal.sales_invoice_hdr SET paid_amount = :paid, status = :status " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                     .setParameter("paid", newPaid).setParameter("status", newStatus).setParameter("id", invId)
+                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
                     .executeUpdate();
             }
 
@@ -337,13 +351,21 @@ public class UiPaymentController {
     @Transactional
     public String voidReceipt(@PathVariable Long id, RedirectAttributes ra) {
         try {
+            final Long ctxTenant = context.tenantId();
+            final Long ctxCompany = context.companyId();
             Object[] trx = (Object[]) em.createNativeQuery(
-                "SELECT doc_no, status, tenant_id, company_id FROM fin.cash_bank_trx WHERE id = :id AND trx_type = 'IN'")
-                .setParameter("id", id).getSingleResult();
+                "SELECT doc_no, status, tenant_id, company_id, doc_date FROM fin.cash_bank_trx " +
+                "WHERE id = :id AND trx_type = 'IN' AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", ctxTenant).setParameter("compId", ctxCompany)
+                .getSingleResult();
             String docNo = trx[0].toString();
             String status = trx[1].toString();
             final Long tenantId = ((Number) trx[2]).longValue();
             final Long compId = ((Number) trx[3]).longValue();
+            LocalDate trxDate = trx[4] instanceof LocalDate ? (LocalDate) trx[4]
+                : trx[4] instanceof java.sql.Timestamp ? ((java.sql.Timestamp) trx[4]).toLocalDateTime().toLocalDate()
+                : trx[4] instanceof java.sql.Date ? ((java.sql.Date) trx[4]).toLocalDate()
+                : LocalDate.parse(trx[4].toString().substring(0, 10));
 
             if ("VOID".equals(status)) throw new RuntimeException("Receipt sudah VOID.");
 
@@ -362,8 +384,10 @@ public class UiPaymentController {
 
                 // Cek dulu apakah invoice masih ada
                 List<?> invCheck = em.createNativeQuery(
-                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM sal.sales_invoice_hdr WHERE id = :id")
-                    .setParameter("id", invId).getResultList();
+                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM sal.sales_invoice_hdr " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", invId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getResultList();
 
                 if (invCheck.isEmpty()) {
                     // Invoice sudah dihapus — skip reverse, hanya update receipt
@@ -380,8 +404,10 @@ public class UiPaymentController {
                 String newStatus = newPaid.compareTo(BigDecimal.ZERO) == 0 ? "POSTED" : "PARTIAL";
 
                 em.createNativeQuery(
-                    "UPDATE sal.sales_invoice_hdr SET paid_amount = :paid, status = :status WHERE id = :id")
+                    "UPDATE sal.sales_invoice_hdr SET paid_amount = :paid, status = :status " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                     .setParameter("paid", newPaid).setParameter("status", newStatus).setParameter("id", invId)
+                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
                     .executeUpdate();
 
                 reversed++;
@@ -391,8 +417,10 @@ public class UiPaymentController {
             Object[] jvInfo = null;
             try {
                 jvInfo = (Object[]) em.createNativeQuery(
-                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'CUSTOMER_RECEIPT' AND ref_id = :cashId")
-                    .setParameter("cashId", id).getSingleResult();
+                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'CUSTOMER_RECEIPT' AND ref_id = :cashId " +
+                    "AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("cashId", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getSingleResult();
             } catch (Exception ignore) { }
 
             if (jvInfo != null) {
@@ -405,9 +433,10 @@ public class UiPaymentController {
                 Long revJvId = ((Number) em.createNativeQuery(
                     "INSERT INTO fin.journal_hdr " +
                     "(tenant_id, company_id, doc_no, doc_date, journal_type, remarks, status, ref_type, ref_id) " +
-                    "VALUES (:tenantId, :compId, :docNo, CURRENT_DATE, 'VOID_RECEIPT', :remarks, 'POSTED', 'CUSTOMER_RECEIPT_VOID', :cashId) RETURNING id")
+                    "VALUES (:tenantId, :compId, :docNo, :docDate, 'VOID_RECEIPT', :remarks, 'POSTED', 'CUSTOMER_RECEIPT_VOID', :cashId) RETURNING id")
                     .setParameter("tenantId", tenantId).setParameter("compId", compId)
-                    .setParameter("docNo", revDocNo).setParameter("remarks", "Void receipt " + docNo)
+                    .setParameter("docNo", revDocNo).setParameter("docDate", trxDate)
+                    .setParameter("remarks", "Void receipt " + docNo)
                     .setParameter("cashId", id).getSingleResult()).longValue();
 
                 for (Object[] line : jvLines) {
@@ -424,8 +453,11 @@ public class UiPaymentController {
             }
 
             // 4. Update status cash_trx
-            em.createNativeQuery("UPDATE fin.cash_bank_trx SET status = 'VOID' WHERE id = :id")
-                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery(
+                    "UPDATE fin.cash_bank_trx SET status = 'VOID' " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
 
             // 5. Notifikasi
             String msg = "Receipt " + docNo + " berhasil di-VOID. " + reversed + " invoice di-reverse.";
@@ -448,9 +480,13 @@ public class UiPaymentController {
     @Transactional
     public String deleteReceipt(@PathVariable Long id, RedirectAttributes ra) {
         try {
+            final Long tenantId = context.tenantId();
+            final Long compId = context.companyId();
             Object[] trx = (Object[]) em.createNativeQuery(
-                "SELECT status FROM fin.cash_bank_trx WHERE id = :id AND trx_type = 'IN'")
-                .setParameter("id", id).getSingleResult();
+                "SELECT status FROM fin.cash_bank_trx " +
+                "WHERE id = :id AND trx_type = 'IN' AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .getSingleResult();
             String status = trx[0].toString();
 
             if (!"DRAFT".equals(status)) {
@@ -459,8 +495,11 @@ public class UiPaymentController {
 
             em.createNativeQuery("DELETE FROM fin.ar_receipt_dtl WHERE receipt_id = :id")
                 .setParameter("id", id).executeUpdate();
-            em.createNativeQuery("DELETE FROM fin.cash_bank_trx WHERE id = :id")
-                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery(
+                    "DELETE FROM fin.cash_bank_trx " +
+                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
 
             ra.addFlashAttribute("success", "Receipt berhasil dihapus.");
         } catch (Exception e) {
@@ -470,13 +509,15 @@ public class UiPaymentController {
     }
 
     private Long getCoaIdByCode(String code) {
-        try {
-            Object r = em.createNativeQuery("SELECT id FROM fin.chart_of_account WHERE code = :code")
-                .setParameter("code", code).getSingleResult();
-            return ((Number) r).longValue();
-        } catch (Exception e) {
-            return null;
-        }
+        List<?> rows = em.createNativeQuery(
+                "SELECT id FROM fin.chart_of_account " +
+                "WHERE tenant_id = :tenantId AND company_id = :compId AND code = :code " +
+                "AND status = 'ACTIVE' AND (is_header IS NULL OR is_header = false)")
+            .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+            .setParameter("code", code).getResultList();
+        if (rows.isEmpty())
+            throw new RuntimeException("Akun COA " + code + " tidak ditemukan/aktif untuk company aktif.");
+        return ((Number) rows.get(0)).longValue();
     }
 
     @ExceptionHandler(Exception.class)
