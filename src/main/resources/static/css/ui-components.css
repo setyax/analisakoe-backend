@@ -222,6 +222,10 @@ body.sidebar-hidden #appSidebar { display: none; }
 .app-content > .erp-container > h3:first-child { margin: 0 0 10px !important; }
 
 .erp-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+/* Variabel compact: padding horizontal lebih rapat untuk tabel berkolum lebar;
+   di Firefox, kolom berspecify width pada table-layout:fixed tidak menyusut
+   saat kontainer sempit, sehingga total padding ikut menentukan min-width. */
+.erp-table.compact th, .erp-table.compact td { padding-left: 6px; padding-right: 6px; }
 .erp-table th {
     background: var(--erp-th);
     color: #fff;

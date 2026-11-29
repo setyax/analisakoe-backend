@@ -16,17 +16,19 @@
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
                 <div style="overflow-x:auto;"> <!-- scroll horizontal di layar sempit, konsisten dengan list lain -->
-                <table data-erp-list class="erp-table" style="margin-bottom: 15px; table-layout: fixed;">
+                <!-- compact: padding horizontal 6px (hemat ~56px) agar total kolom tetap muat
+                     di Firefox yang tidak menyusutkan kolom fixed saat sempit -->
+                <table data-erp-list class="erp-table compact" style="margin-bottom: 15px; table-layout: fixed;">
                     <thead>
                         <tr>
-                            <th style="width: 100px;">Tanggal</th>
-                            <th style="width: 120px;">Doc No</th>
-                            <th style="width: 60px; text-align:center;">Item</th>
-                            <th style="width: 140px;">Requestor</th>
+                            <th style="width: 90px;">Tanggal</th>
+                            <th style="width: 100px;">Doc No</th>
+                            <th style="width: 50px; text-align:center;">Item</th>
+                            <th style="width: 115px;">Requestor</th>
                             <th>Remarks</th>
-                            <th style="width: 105px;">Status</th>
-                            <!-- 4 tombol (Detail/Edit/Cancel/Hapus) butuh ~271px; 290px agar muat satu baris -->
-                            <th style="width: 290px; text-align:center;">Aksi</th>
+                            <th style="width: 100px;">Status</th>
+                            <!-- 4 tombol (Detail/Edit/Cancel/Hapus) butuh ~271px -->
+                            <th style="width: 280px; text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -37,7 +39,8 @@
                             <td style="text-align:center;" th:text="${p.details != null ? p.details.size() : 0}"></td>
                             <td style="overflow:hidden; text-overflow:ellipsis;"
                                 th:text="${requestorNames != null and requestorNames[p.requisitionerId] != null ? requestorNames[p.requisitionerId] : p.requisitionerId}"></td>
-                            <td style="overflow:hidden; text-overflow:ellipsis;" th:text="${p.remarks} ?: '—'"></td>
+                            <td style="overflow:hidden; text-overflow:ellipsis;" th:text="${p.remarks} ?: '—'"
+                                th:attr="title=${p.remarks}"></td>
                             <td class="center">
                                 <span class="badge status-badge"
                                       th:classappend="${p.status == 'DRAFT'} ? 'status-draft' : (${p.status == 'CANCELLED' or p.status == 'VOID'} ? 'status-cancelled' : (${p.status == 'PO_CREATED'} ? 'status-po-created' : (${p.status == 'CONFIRMED'} ? 'status-confirmed' : 'status-closed')))"
