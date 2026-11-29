@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
+                    <div>
+                        <h3 style="margin:0 0 4px 0;">Investasi</h3>
+                        <p style="margin:0; color:#475569; font-size:13px;">Kelola investasi FVTPL dan revaluasi nilai wajar.</p>
+                    </div>
+                    <a th:if="${uiCanWrite}" th:href="@{/ui/finance/investments/new}" class="erp-btn erp-btn-primary" data-ui-mutate style="text-decoration:none;">+ Tambah Investasi</a>
+                </div>
+
+                <div th:if="${success}" class="success-msg" th:text="${success}" style="margin-bottom:10px;"></div>
+                <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
+
+                <form th:action="@{/ui/finance/investments}" method="get" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px 0;">
+                    <input type="search" name="q" th:value="${q}" placeholder="Cari kode / nama investasi..." aria-label="Cari investasi" style="max-width:340px; margin:0;">
+                    <button type="submit" class="erp-btn erp-btn-primary">Cari</button>
+                    <a th:href="@{/ui/finance/investments}" class="erp-btn" style="background:#e2e8f0; color:#334155; text-decoration:none;">Reset</a>
+                </form>
+
+                <div style="overflow-x:auto;">
+                    <table data-erp-list class="erp-table">
+                        <thead>
+                        <tr>
+                            <th style="width:130px;">Kode</th>
+                            <th>Nama</th>
+                            <th style="width:130px;">Tanggal Akuisisi</th>
+                            <th style="width:160px; text-align:right;">Nilai Tercatat</th>
+                            <th style="width:160px; text-align:right;">Nilai Wajar Terakhir</th>
+                            <th style="width:100px;">Status</th>
+                            <th style="width:360px;">Aksi</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(investments.content)}">
+                            <td colspan="7" style="text-align:center; padding:24px; color:#475569;">Belum ada data investasi.</td>
+                        </tr>
+                        <tr th:each="inv : ${investments.content}">
+                            <td><strong th:text="${inv.code}">INV-001</strong></td>
+                            <td th:text="${inv.name}">-</td>
+                            <td th:text="${inv.acquisitionDate != null ? #temporals.format(inv.acquisitionDate, 'dd-MM-yyyy') : '-'}">-</td>
+                            <td style="text-align:right;" th:text="${#numbers.formatDecimal(inv.bookValue ?: 0, 1, 'POINT', 2, 'COMMA')}">0,00</td>
+                            <td style="text-align:right;" th:text="${#numbers.formatDecimal(inv.lastFairValue ?: 0, 1, 'POINT', 2, 'COMMA')}">0,00</td>
+                            <td th:text="${inv.status}">ACTIVE</td>
+                            <td style="white-space:nowrap;">
+                                <a th:if="${uiCanWrite}" th:href="@{/ui/finance/investments/{id}/edit(id=${inv.id})}" class="erp-btn-sm" style="background:#dbeafe;color:#1d4ed8;text-decoration:none;">Edit</a>
+                                <button th:if="${uiCanWrite}" type="button" class="erp-btn-sm" style="background:#fee2e2;color:#b91c1c;"
+                                        th:attr="data-delete-url=@{/ui/finance/investments/{id}(id=${inv.id})}"
+                                        onclick="deleteInvestment(this)">Hapus</button>
+                                <form th:if="${uiCanWrite}" th:action="@{/ui/finance/investments/revaluate}" method="post" style="display:inline-flex; gap:5px; align-items:center;" data-ui-mutate onsubmit="return confirm('Lakukan revaluasi nilai wajar? Jurnal FVTPL akan dibuat.');">
+                                    <input type="hidden" name="id" th:value="${inv.id}">
+                                    <input type="date" name="revalDate" th:value="${today}" required style="width:130px; padding:2px;">
+                                    <input type="number" step="0.01" min="0" name="newFairValue" placeholder="Nilai Wajar Baru" required style="width:140px; padding:2px;">
+                                    <button type="submit" class="erp-btn-sm" style="background:#3b82f6; padding:2px 10px;">Revaluasi</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div th:if="${investments.totalPages > 1}" style="display:flex; gap:8px; align-items:center; margin-top:12px;">
+                    <a th:if="${!investments.first}" th:href="@{/ui/finance/investments(page=${investments.number - 1}, q=${q})}" class="erp-btn" style="text-decoration:none;">Sebelumnya</a>
+                    <span th:text="${'Halaman ' + (investments.number + 1) + ' dari ' + investments.totalPages}">Halaman 1</span>
+                    <a th:if="${!investments.last}" th:href="@{/ui/finance/investments(page=${investments.number + 1}, q=${q})}" class="erp-btn" style="text-decoration:none;">Berikutnya</a>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+async function deleteInvestment(button) {
+    if (!confirm('Hapus investasi ini? Tindakan ini tidak dapat dibatalkan.')) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(button.dataset.deleteUrl, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok || response.redirected) {
+            let message = 'Gagal menghapus investasi.';
+            try { message = (await response.text()) || message; } catch (ignored) {}
+            throw new Error(message + ' (HTTP ' + response.status + ')');
+        }
+        window.location.reload();
+    } catch (error) {
+        alert(error.message || 'Gagal menghapus investasi.');
+        button.disabled = false;
+    }
+}
+</script>
+</body>
+</html>

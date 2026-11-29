@@ -37,6 +37,7 @@ public class SessionInterceptor implements HandlerInterceptor {
         WRITE_PERMISSIONS.put("/ui/finance/expenses", "fin.cashbank.write");
         WRITE_PERMISSIONS.put("/ui/finance/assets", "fin.cashbank.write");
         WRITE_PERMISSIONS.put("/ui/finance/notes", "fin.cashbank.write");
+        WRITE_PERMISSIONS.put("/ui/finance/investments", "fin.investment.write");
         WRITE_PERMISSIONS.put("/ui/hr/cash-advance", "hr.cashadvance.write");
         WRITE_PERMISSIONS.put("/ui/hr/employee-requests", "hr.employee_request.write");
         WRITE_PERMISSIONS.put("/ui/hr/employees", "core.user.write");

@@ -1,6 +1,7 @@
 package id.analisakoe.fin.service;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.context.ContextService;
 import id.analisakoe.fin.entity.Investment;
 import id.analisakoe.fin.repository.InvestmentRepository;
 import org.springframework.stereotype.Service;
@@ -14,14 +15,25 @@ import java.util.List;
 public class InvestmentRevaluationService {
     private final InvestmentRepository repo;
     private final JournalService journalService;
+    private final ContextService context;
 
-    public InvestmentRevaluationService(InvestmentRepository repo, JournalService journalService) {
-        this.repo = repo; this.journalService = journalService;
+    public InvestmentRevaluationService(InvestmentRepository repo, JournalService journalService,
+                                        ContextService context) {
+        this.repo = repo; this.journalService = journalService; this.context = context;
     }
 
     @Transactional
     public void revaluate(Long investmentId, BigDecimal newFairValue, LocalDate revalDate) {
-        Investment inv = repo.findById(investmentId).orElseThrow(() -> new BusinessException("Investasi tidak ditemukan"));
+        if (newFairValue == null || newFairValue.signum() < 0) {
+            throw new BusinessException("Nilai wajar baru tidak valid.");
+        }
+        if (revalDate == null) {
+            throw new BusinessException("Tanggal revaluasi wajib.");
+        }
+        // Mode strict: investasi harus milik tenant + company aktif.
+        Investment inv = repo.findByIdAndTenantIdAndCompanyId(
+                investmentId, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Investasi tidak ditemukan pada company aktif."));
         
         BigDecimal bookValue = inv.getBookValue();
         BigDecimal difference = newFairValue.subtract(bookValue);

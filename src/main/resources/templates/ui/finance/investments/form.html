@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <h3 style="margin-top:0; margin-bottom:12px;" th:text="${pageTitle}">Investasi</h3>
+
+                <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:12px;"></div>
+
+                <form th:action="${isNew} ? @{/ui/finance/investments} : @{/ui/finance/investments/{id}(id=${invForm.id})}"
+                      method="post" data-ui-mutate>
+                    <div class="erp-form-grid">
+                        <label>Kode Investasi</label>
+                        <input type="text" name="code" maxlength="50" required
+                               th:value="${invForm.code}" placeholder="INV-001">
+
+                        <label>Nama Investasi</label>
+                        <input type="text" name="name" maxlength="200" required
+                               th:value="${invForm.name}" placeholder="Nama investasi">
+
+                        <label>Tanggal Akuisisi</label>
+                        <input type="date" name="acquisitionDate" required
+                               th:value="${invForm.acquisitionDate != null ? #temporals.format(invForm.acquisitionDate, 'yyyy-MM-dd') : today}">
+
+                        <label>Nilai Tercatat (Book Value)</label>
+                        <input type="number" name="bookValue" step="0.0001" min="0" required
+                               th:value="${invForm.bookValue}" style="text-align:right;">
+
+                        <label>Nilai Wajar Terakhir</label>
+                        <input type="number" name="lastFairValue" step="0.0001" min="0" required
+                               th:value="${invForm.lastFairValue}" style="text-align:right;">
+
+                        <label>Status</label>
+                        <select name="status" required>
+                            <option value="ACTIVE" th:selected="${invForm.status == 'ACTIVE'}">ACTIVE</option>
+                            <option value="IMPAIRED" th:selected="${invForm.status == 'IMPAIRED'}">IMPAIRED</option>
+                            <option value="SOLD" th:selected="${invForm.status == 'SOLD'}">SOLD</option>
+                        </select>
+                    </div>
+
+                    <div style="border-top:1px solid #a0a0a0; padding-top:15px; margin-top:20px;">
+                        <button type="submit" class="erp-btn erp-btn-primary" data-ui-mutate style="padding:8px 30px;">Simpan Investasi</button>
+                        <a th:href="@{/ui/finance/investments}" class="erp-btn" style="text-decoration:none; padding:8px 20px; margin-left:10px;">Batal</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
