@@ -73,20 +73,69 @@ body, html { height: 100%; }
     text-decoration: none;
 }
 
-/* Pico memberi padding/margin pada <li>; inline style lama pada <a> juga
-   terlalu tebal. Keduanya dibatasi agar submenu tidak membengkak. */
+.app-sidebar ul { list-style: none; padding: 0; margin: 0; }
 .app-sidebar ul li { padding: 0; margin: 0; }
-.app-sidebar ul li a { padding: 6px 10px 6px 32px !important; line-height: 1.25; }
+.app-sidebar ul li a {
+    display: block;
+    padding: 6px 10px !important;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--erp-sidebar-ink) !important;
+    text-decoration: none;
+    border-radius: 4px;
+}
+.app-sidebar ul li a:hover { background: rgba(148,163,184,.12); color: #fff !important; }
 .app-sidebar ul li a i { width: 17px; font-size: 12px; }
-.app-sidebar ul ul { margin-left: 0; }
-
 .app-sidebar ul li a.menu-active,
 .app-sidebar ul li a[aria-current="page"] {
-    background: #1e293b;
-    color: #fff;
+    background: rgba(37,99,235,.18);
+    color: #fff !important;
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 #3b82f6;
+}
+
+/* Folder tree: header folder, ikon folder, dan penanda + / - */
+#appSidebar .erp-tree__folder { border-top: 1px solid #1e293b; margin-top: 4px; }
+#appSidebar .erp-tree__folder-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 14px !important;
+    margin-bottom: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0;
+    color: #e2e8f0 !important;
+    font: inherit;
+    font-size: 12px !important;
     font-weight: 700;
-    border-left: 3px solid var(--erp-primary);
-    padding-left: 29px !important;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: none;
+}
+#appSidebar .erp-tree__folder-trigger:hover { background: rgba(148,163,184,.12); }
+#appSidebar .erp-tree__folder-trigger:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+#appSidebar .erp-tree__folder-icon { width: 16px; color: #fbbf24; font-size: 13px; }
+#appSidebar .erp-tree__folder-label { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#appSidebar .erp-tree__toggle { width: 16px; text-align: center; color: #94a3b8; font-size: 14px; font-weight: 700; }
+#appSidebar .erp-tree__children {
+    margin: 0 0 6px 22px;
+    padding: 0 0 0 10px;
+    border-left: 1px solid #334155;
+    background: transparent;
+}
+#appSidebar .erp-tree__children[hidden] { display: none !important; }
+#appSidebar .erp-tree__children > li { position: relative; }
+#appSidebar .erp-tree__children > li::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 17px;
+    width: 10px;
+    border-top: 1px solid #334155;
 }
 
 .app-sidebar li[onclick]:focus-visible,

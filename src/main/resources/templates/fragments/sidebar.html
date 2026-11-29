@@ -13,11 +13,13 @@
         </li>
 
         <!-- MASTER DATA -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('MASTER_DATA')}" 
-            onclick="toggleMenu('menu-master', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>MASTER DATA</span> <span class="toggle-icon" id="icon-menu-master" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-master" th:if="${user != null and user.permissions != null and user.permissions.contains('MASTER_DATA')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('MASTER_DATA')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-master')" aria-expanded="false" aria-controls="menu-master">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">MASTER DATA</span>
+                <span class="erp-tree__toggle" id="icon-menu-master" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-master" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/coa}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-sitemap" style="width:20px;"></i> Chart of Accounts</a></li>
             <li><a th:href="@{/ui/items}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-box" style="width:20px;"></i> Items</a></li>
             <li><a th:href="@{/ui/master/item-price}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-tag" style="width:20px;"></i> Item Price</a></li>
@@ -36,13 +38,16 @@
             <li><a th:href="@{/ui/master/salespersons}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-user-tie" style="width:20px;"></i> Salespersons</a></li>
             <li><a th:href="@{/ui/master/banks}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-university" style="width:20px;"></i> Bank Accounts</a></li>
         </ul>
+        </li>
 
         <!-- PURCHASING -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('PURCHASING')}" 
-            onclick="toggleMenu('menu-purchasing', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>PURCHASING</span> <span class="toggle-icon" id="icon-menu-purchasing" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-purchasing" th:if="${user != null and user.permissions != null and user.permissions.contains('PURCHASING')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('PURCHASING')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-purchasing')" aria-expanded="false" aria-controls="menu-purchasing">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">PURCHASING</span>
+                <span class="erp-tree__toggle" id="icon-menu-purchasing" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-purchasing" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/purchasing/pr}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-alt" style="width:20px;"></i> Purchase Requests</a></li>
             
 			<li><a th:href="@{/ui/purchasing/rfq}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-alt" style="width:20px;"></i> Request For Quotation</a></li>
@@ -54,36 +59,45 @@
             <li><a th:href="@{/ui/purchasing/price-list}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-tags" style="width:20px;"></i> Price List</a></li>
             <li><a th:href="@{/ui/purchasing/returns}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-undo" style="width:20px;"></i> Purchase Returns</a></li>
         </ul>
+        </li>
 
         <!-- SALES -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('SALES')}" 
-            onclick="toggleMenu('menu-sales', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>SALES</span> <span class="toggle-icon" id="icon-menu-sales" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-sales" th:if="${user != null and user.permissions != null and user.permissions.contains('SALES')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('SALES')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-sales')" aria-expanded="false" aria-controls="menu-sales">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">SALES</span>
+                <span class="erp-tree__toggle" id="icon-menu-sales" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-sales" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/sales/quotations}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-contract" style="width:20px;"></i> Sales Quotations (SPH)</a></li>
             <li><a th:href="@{/ui/sales/orders}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-signature" style="width:20px;"></i> Sales Orders</a></li>
             <li><a th:href="@{/ui/sales/delivery-orders}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-signature" style="width:20px;"></i> Delivery Orders</a></li>
             <li><a th:href="@{/ui/sales/invoices}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-receipt" style="width:20px;"></i> Sales Invoices</a></li>
             <li><a th:href="@{/ui/sales/returns}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-reply" style="width:20px;"></i> Sales Returns</a></li>
         </ul>
+        </li>
 
         <!-- CRM -->
-        <li th:if="${user != null and user.permissions != null and (user.permissions.contains('SALES') or user.permissions.contains('PURCHASING'))}" 
-            onclick="toggleMenu('menu-crm', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>CRM</span> <span class="toggle-icon" id="icon-menu-crm" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-crm" th:if="${user != null and user.permissions != null and (user.permissions.contains('SALES') or user.permissions.contains('PURCHASING'))}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and (user.permissions.contains('SALES') or user.permissions.contains('PURCHASING'))}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-crm')" aria-expanded="false" aria-controls="menu-crm">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">CRM</span>
+                <span class="erp-tree__toggle" id="icon-menu-crm" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-crm" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/crm}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-users" style="width:20px;"></i> Monitoring Customer</a></li>
             <li><a th:href="@{/ui/supplier-portal}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-truck" style="width:20px;"></i> Portal Supplier</a></li>
         </ul>
+        </li>
 
         <!-- INVENTORY -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('INVENTORY')}" 
-            onclick="toggleMenu('menu-inventory', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>INVENTORY</span> <span class="toggle-icon" id="icon-menu-inventory" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-inventory" th:if="${user != null and user.permissions != null and user.permissions.contains('INVENTORY')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('INVENTORY')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-inventory')" aria-expanded="false" aria-controls="menu-inventory">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">INVENTORY</span>
+                <span class="erp-tree__toggle" id="icon-menu-inventory" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-inventory" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/inventory/stock-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-boxes" style="width:20px;"></i> Stock Balance</a></li>
 			<li><a th:href="@{/ui/inventory/adjustment}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-sliders-h" style="width:20px;"></i> Stock Adjustment</a></li>
             <li><a th:href="@{/ui/inventory/cogs}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-cubes" style="width:20px;"></i> COGS Report</a></li>
@@ -93,13 +107,16 @@
             <li><a th:href="@{/ui/inventory/opname}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-clipboard-check" style="width:20px;"></i> Stock Opname</a></li>
             <li><a th:href="@{/ui/inventory/reorder-point}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-exclamation-triangle" style="width:20px;"></i> Reorder Point</a></li>
         </ul>
+        </li>
 
         <!-- FINANCE -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('FINANCE')}" 
-            onclick="toggleMenu('menu-finance', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>FINANCE & ACCOUNTING</span> <span class="toggle-icon" id="icon-menu-finance" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-finance" th:if="${user != null and user.permissions != null and user.permissions.contains('FINANCE')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('FINANCE')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-finance')" aria-expanded="false" aria-controls="menu-finance">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">FINANCE &amp; ACCOUNTING</span>
+                <span class="erp-tree__toggle" id="icon-menu-finance" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-finance" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/finance/assets}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-building" style="width:20px;"></i> Fixed Assets</a></li>
             <li><a th:href="@{/ui/finance/journals}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-book" style="width:20px;"></i> General Journals</a></li>
             <li><a th:href="@{/ui/finance/notes}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-sticky-note" style="width:20px;"></i> Notes</a></li>
@@ -121,116 +138,81 @@
     </a>
 </li>
 		</ul>
+		</li>
 		
         <!-- HRGA -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('HRGA')}" 
-            onclick="toggleMenu('menu-hr', this)" style="padding:12px 20px; font-weight:bold; color:#94a3b8; font-size:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; border-top:1px solid #1e293b; margin-top:5px;">
-            <span>HRGA</span> <span class="toggle-icon" id="icon-menu-hr" style="font-size:16px; font-weight:bold; color:#3b82f6;">+</span>
-        </li>
-        <ul id="menu-hr" th:if="${user != null and user.permissions != null and user.permissions.contains('HRGA')}" style="display:none; list-style:none; padding:0; margin:0; background-color:#0b1120;">
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('HRGA')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-hr')" aria-expanded="false" aria-controls="menu-hr">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">HRGA</span>
+                <span class="erp-tree__toggle" id="icon-menu-hr" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-hr" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/hr/employees}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-users" style="width:20px;"></i> Employees</a></li>
             <li><a th:href="@{/ui/hr/attendance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-calendar-check" style="width:20px;"></i> Attendance</a></li>
             <li><a th:href="@{/ui/hr/payroll}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-money-check-alt" style="width:20px;"></i> Payroll</a></li>
             <li><a th:href="@{/ui/hr/cash-advance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-hand-holding-usd" style="width:20px;"></i> Cash Advance</a></li>
             <li><a th:href="@{/ui/my-requests}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-clipboard-list" style="width:20px;"></i> My Requests</a></li>
         </ul>
+        </li>
 
-        <!-- USER MANAGEMENT -->
-        <li th:if="${user != null and user.permissions != null and user.permissions.contains('USER_MGMT')}" 
-            style="border-top:1px solid #1e293b; margin-top:5px;">
-            <a th:href="@{/ui/users}" style="display:block; padding:12px 20px; color:#cbd5e1; text-decoration:none;">
-                <i class="fas fa-user-shield" style="width:20px;"></i> User Management
-            </a>
+        <!-- SECURITY -->
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and user.permissions.contains('USER_MGMT')}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-security')" aria-expanded="false" aria-controls="menu-security">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">SECURITY</span>
+                <span class="erp-tree__toggle" id="icon-menu-security" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-security" class="erp-tree__children" hidden>
+                <li><a th:href="@{/ui/users}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-user-shield" style="width:20px;"></i> User Management</a></li>
+            </ul>
         </li>
 		
     </ul>
 
     <script>
-        function toggleMenu(menuId, headerElement) {
+        // Folder tree: tiap folder berdiri sendiri. Klik + membuka, klik - menutup.
+        function setFolderOpen(menuId, open) {
             var menu = document.getElementById(menuId);
             var icon = document.getElementById('icon-' + menuId);
-            
-            if (menu.style.display === 'none' || menu.style.display === '') {
-                menu.style.display = 'block';
-                icon.textContent = '-';
-                localStorage.setItem('sidebar-state-' + menuId, 'open');
-            } else {
-                menu.style.display = 'none';
-                icon.textContent = '+';
-                localStorage.setItem('sidebar-state-' + menuId, 'closed');
+            if (!menu || !icon) return;
+            var trigger = icon.closest('.erp-tree__folder-trigger');
+            var folderIcon = trigger ? trigger.querySelector('.erp-tree__folder-icon') : null;
+
+            menu.hidden = !open;
+            icon.textContent = open ? '\u2212' : '+';
+            if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (folderIcon) {
+                folderIcon.className = 'fas fa-' + (open ? 'folder-open' : 'folder') + ' erp-tree__folder-icon';
             }
-            var label = headerElement ? headerElement.querySelector('span[role="button"]') : null;
-            if (label) label.setAttribute('aria-expanded', menu.style.display === 'block' ? 'true' : 'false');
+            localStorage.setItem('sidebar-state-' + menuId, open ? 'open' : 'closed');
+        }
+
+        function toggleMenu(menuId) {
+            var menu = document.getElementById(menuId);
+            if (menu) setFolderOpen(menuId, menu.hidden);
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm'];
+            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm', 'menu-security'];
             var currentPath = window.location.pathname;
 
-            // Submenu menjadi anak LI induk agar struktur list valid. Baris header
-            // dibungkus tersendiri: LI harus block, kalau tidak submenu akan jadi
-            // flex item dan menu tampil melebar/rusak saat dibuka.
-            document.querySelectorAll('#appSidebar > ul > ul').forEach(function(submenu){
-                var parent = submenu.previousElementSibling;
-                if (parent && parent.tagName === 'LI' && parent.hasAttribute('onclick')) {
-                    var row = document.createElement('span');
-                    row.className = 'menu-group-row';
-                    while (parent.firstChild) row.appendChild(parent.firstChild);
-                    parent.appendChild(row);
-                    parent.style.display = 'block';
-                    parent.style.padding = '0';
-                    parent.style.justifyContent = '';
-                    parent.style.alignItems = '';
-                    parent.appendChild(submenu);
-                }
-            });
-
             menus.forEach(function(menuId) {
-                var state = localStorage.getItem('sidebar-state-' + menuId);
                 var menu = document.getElementById(menuId);
-                var icon = document.getElementById('icon-' + menuId);
+                if (!menu) return; // tidak punya akses
 
-                // Jika menu tidak ada di DOM (karena tidak punya akses), lewati
-                if (!menu || !icon) return;
-
+                var state = localStorage.getItem('sidebar-state-' + menuId);
                 var shouldAutoOpen = false;
                 if (menuId === 'menu-master' && (currentPath.includes('/items') || currentPath.includes('/customers') || currentPath.includes('/suppliers') || currentPath.includes('/uoms') || currentPath.includes('/warehouses') || currentPath.includes('/master') || currentPath.includes('/coa') || currentPath.includes('/exchange-rates'))) shouldAutoOpen = true;
-                if (menuId === 'menu-hr' && (currentPath.includes('/hr') || currentPath.includes('/my-requests'))) shouldAutoOpen = true; 
+                if (menuId === 'menu-hr' && (currentPath.includes('/hr') || currentPath.includes('/my-requests'))) shouldAutoOpen = true;
                 if (menuId === 'menu-purchasing' && currentPath.includes('/purchasing')) shouldAutoOpen = true;
                 if (menuId === 'menu-sales' && currentPath.includes('/sales')) shouldAutoOpen = true;
                 if (menuId === 'menu-crm' && (currentPath.includes('/crm') || currentPath.includes('/supplier-portal'))) shouldAutoOpen = true;
                 if (menuId === 'menu-inventory' && currentPath.includes('/inventory')) shouldAutoOpen = true;
                 if (menuId === 'menu-finance' && currentPath.includes('/finance')) shouldAutoOpen = true;
+                if (menuId === 'menu-security' && currentPath.includes('/users')) shouldAutoOpen = true;
 
-                if (shouldAutoOpen) {
-                    menu.style.display = 'block';
-                    icon.textContent = '-';
-                    localStorage.setItem('sidebar-state-' + menuId, 'open');
-                } 
-                else if (state === 'open') {
-                    menu.style.display = 'block';
-                    icon.textContent = '-';
-                }
-            });
-
-            // Group menu bisa dipakai dengan keyboard. role="button" diletakkan
-            // pada span di dalam LI agar tidak merusak struktur <ul>/<li>.
-            document.querySelectorAll('#appSidebar li[onclick]').forEach(function(group){
-                group.removeAttribute('role');
-                group.removeAttribute('tabindex');
-                var label = group.querySelector('.menu-group-row > span:first-child') || group.querySelector(':scope > span:first-child');
-                if (!label) return;
-                label.setAttribute('role', 'button');
-                label.setAttribute('tabindex', '0');
-                label.setAttribute('aria-label', 'Buka menu ' + label.textContent.trim());
-                var submenu = group.querySelector(':scope > ul');
-                label.setAttribute('aria-expanded', submenu && submenu.style.display === 'block' ? 'true' : 'false');
-                label.addEventListener('keydown', function(e){
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        group.click();
-                    }
-                });
+                setFolderOpen(menuId, shouldAutoOpen || state === 'open');
             });
 
             // Tandai tautan yang sedang aktif untuk orientasi pengguna.
