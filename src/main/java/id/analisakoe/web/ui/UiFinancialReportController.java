@@ -172,7 +172,9 @@ public class UiFinancialReportController {
                 "FROM fin.chart_of_account coa " +
                 "JOIN fin.journal_dtl jd ON jd.account_id = coa.id " +
                 "JOIN fin.journal_hdr jh ON jh.id = jd.header_id " +
-                "WHERE coa.tenant_id = :tenantId AND jh.doc_date BETWEEN :start AND :end " +
+                "WHERE coa.tenant_id = :tenantId AND coa.company_id = :companyId " +
+                "  AND jh.tenant_id = :tenantId AND jh.company_id = :companyId " +
+                "  AND jh.doc_date BETWEEN :start AND :end " +
                 "  AND coa.account_type IN ('REVENUE', 'EXPENSE') " +
                 "  AND (coa.is_header IS NULL OR coa.is_header = false) " +
                 "GROUP BY coa.code, coa.name, coa.account_type ORDER BY coa.code";
