@@ -11,4 +11,5 @@ public interface CashAdvanceRepository extends JpaRepository<CashAdvance, Long> 
 
     // TAMBAHKAN METHOD INI:
     List<CashAdvance> findByCompanyIdOrderByDocDateDesc(Long companyId);
+    java.util.Optional<CashAdvance> findByIdAndTenantIdAndCompanyId(Long id, Long tenantId, Long companyId);
 }
