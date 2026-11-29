@@ -73,6 +73,10 @@ body, html { height: 100%; }
     text-decoration: none;
 }
 
+/* Pico memberi padding/margin pada <li>; inline style lama pada <a> juga
+   terlalu tebal. Keduanya dibatasi agar submenu tidak membengkak. */
+.app-sidebar ul li { padding: 0; margin: 0; }
+.app-sidebar ul li a { padding: 6px 10px 6px 32px !important; line-height: 1.25; }
 .app-sidebar ul li a i { width: 17px; font-size: 12px; }
 .app-sidebar ul ul { margin-left: 0; }
 
@@ -82,7 +86,7 @@ body, html { height: 100%; }
     color: #fff;
     font-weight: 700;
     border-left: 3px solid var(--erp-primary);
-    padding-left: 29px;
+    padding-left: 29px !important;
 }
 
 .app-sidebar li[onclick]:focus-visible,
@@ -435,6 +439,13 @@ td span[style*="color:#cbd5e1"] {
     border: 0 !important;
     box-shadow: none !important;
     padding: 0;
+}
+/* Baris header grup dipisah dari submenu agar submenu tidak menjadi flex item. */
+#appSidebar li[onclick] > .menu-group-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 14px;
 }
 #appSidebar .toggle-icon { color: #93c5fd !important; }
 

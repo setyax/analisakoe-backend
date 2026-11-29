@@ -159,7 +159,7 @@
                 icon.textContent = '+';
                 localStorage.setItem('sidebar-state-' + menuId, 'closed');
             }
-            var label = headerElement ? headerElement.querySelector(':scope > span[role="button"]') : null;
+            var label = headerElement ? headerElement.querySelector('span[role="button"]') : null;
             if (label) label.setAttribute('aria-expanded', menu.style.display === 'block' ? 'true' : 'false');
         }
 
@@ -167,10 +167,20 @@
             var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm'];
             var currentPath = window.location.pathname;
 
-            // Submenu harus menjadi anak dari LI induknya agar struktur list valid.
+            // Submenu menjadi anak LI induk agar struktur list valid. Baris header
+            // dibungkus tersendiri: LI harus block, kalau tidak submenu akan jadi
+            // flex item dan menu tampil melebar/rusak saat dibuka.
             document.querySelectorAll('#appSidebar > ul > ul').forEach(function(submenu){
                 var parent = submenu.previousElementSibling;
                 if (parent && parent.tagName === 'LI' && parent.hasAttribute('onclick')) {
+                    var row = document.createElement('span');
+                    row.className = 'menu-group-row';
+                    while (parent.firstChild) row.appendChild(parent.firstChild);
+                    parent.appendChild(row);
+                    parent.style.display = 'block';
+                    parent.style.padding = '0';
+                    parent.style.justifyContent = '';
+                    parent.style.alignItems = '';
                     parent.appendChild(submenu);
                 }
             });
@@ -208,7 +218,7 @@
             document.querySelectorAll('#appSidebar li[onclick]').forEach(function(group){
                 group.removeAttribute('role');
                 group.removeAttribute('tabindex');
-                var label = group.querySelector(':scope > span:first-child');
+                var label = group.querySelector('.menu-group-row > span:first-child') || group.querySelector(':scope > span:first-child');
                 if (!label) return;
                 label.setAttribute('role', 'button');
                 label.setAttribute('tabindex', '0');
