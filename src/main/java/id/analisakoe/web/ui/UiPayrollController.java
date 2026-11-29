@@ -43,6 +43,11 @@ public class UiPayrollController {
         this.attRepo = attRepo; this.empRepo = empRepo; this.menuService = menuService;
     }
 
+    private void assertOwnedEmployee(Long employeeId, Long compId) {
+        if (empRepo.findByIdAndTenantIdAndCompanyId(employeeId, context.tenantId(), compId).isEmpty())
+            throw new IllegalArgumentException("Karyawan tidak ditemukan pada company aktif.");
+    }
+
     // ==================== ATTENDANCE ====================
     @GetMapping("/attendance")
     public String listAttendance(HttpSession session, Model model) {
@@ -51,12 +56,13 @@ public class UiPayrollController {
         model.addAttribute("user", user);
         model.addAttribute("pageTitle", "Attendance");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
-        model.addAttribute("attendances", attRepo.findAll());
-
-        // Map untuk menampilkan NIK & Nama
-        Map<Long, Employee> employeeMap = empRepo.findAll().stream()
+        Map<Long, Employee> employeeMap = empRepo.findByTenantIdAndCompanyIdOrderByIdDesc(
+            context.tenantId(), compId).stream()
                 .collect(Collectors.toMap(Employee::getId, emp -> emp));
         model.addAttribute("employeeMap", employeeMap);
+        // Attendance belum punya tenant/company column; tampilkan hanya milik karyawan company aktif.
+        model.addAttribute("attendances", attRepo.findAll().stream()
+            .filter(a -> employeeMap.containsKey(a.getEmployeeId())).toList());
 
         return "ui/hr/attendance_list";
     }
@@ -68,7 +74,8 @@ public class UiPayrollController {
         model.addAttribute("user", user);
         model.addAttribute("pageTitle", "New Attendance");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
-        model.addAttribute("employees", empRepo.findByTenantIdAndStatus(context.tenantId(), "ACTIVE"));
+        model.addAttribute("employees", empRepo.findByTenantIdAndCompanyIdAndStatus(
+            context.tenantId(), compId, "ACTIVE"));
         model.addAttribute("today", LocalDate.now());
         return "ui/hr/attendance_form";
     }
@@ -78,6 +85,7 @@ public class UiPayrollController {
                                  @RequestParam String status, @RequestParam(required = false) Integer lateMinutes,
                                  @RequestParam(required = false) String remarks, RedirectAttributes ra) {
         try {
+            assertOwnedEmployee(employeeId, context.companyId());
             Attendance a = new Attendance();
             a.setEmployeeId(employeeId); a.setAttDate(attDate);
             a.setStatus(status); a.setLateMinutes(lateMinutes != null ? lateMinutes : 0);
@@ -98,7 +106,8 @@ public class UiPayrollController {
         
         Attendance att = attRepo.findById(id).orElseThrow();
         model.addAttribute("attendance", att);
-        model.addAttribute("employees", empRepo.findByTenantIdAndStatus(context.tenantId(), "ACTIVE"));
+        model.addAttribute("employees", empRepo.findByTenantIdAndCompanyIdAndStatus(
+            context.tenantId(), compId, "ACTIVE"));
         
         return "ui/hr/attendance_form";
     }

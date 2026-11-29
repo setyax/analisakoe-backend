@@ -15,4 +15,12 @@ public interface PayrollRunRepository extends JpaRepository<PayrollRun, Long> {
     Optional<PayrollRun> findById(Long id);
 
     Optional<PayrollRun> findByPeriod(String period);
+
+    @EntityGraph(attributePaths = {"details"})
+    List<PayrollRun> findByTenantIdAndCompanyIdOrderByIdDesc(Long tenantId, Long companyId);
+
+    @EntityGraph(attributePaths = {"details"})
+    Optional<PayrollRun> findByIdAndTenantIdAndCompanyId(Long id, Long tenantId, Long companyId);
+
+    Optional<PayrollRun> findByTenantIdAndCompanyIdAndPeriod(Long tenantId, Long companyId, String period);
 }

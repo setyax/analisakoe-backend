@@ -114,7 +114,8 @@ public class UiRoleController {
         Set<Long> selected = new HashSet<>();
         Role role = null;
         if (roleId != null) {
-            role = roleRepo.findById(roleId).orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan"));
+            role = roleRepo.findByIdAndTenantId(roleId, context.tenantId())
+                .orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan pada tenant aktif."));
             selected = role.getPermissions().stream().map(Permission::getId).collect(Collectors.toSet());
         }
         model.addAttribute("role", role);
@@ -141,7 +142,8 @@ public class UiRoleController {
                     role.setTenantId(context.tenantId());
                     role.setCode(cleanCode);
                 } else {
-                    role = roleRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan"));
+                    role = roleRepo.findByIdAndTenantId(id, context.tenantId())
+                        .orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan pada tenant aktif."));
                     String cleanCode = code.trim().toUpperCase().replace(' ', '_');
                     if (!role.getCode().equals(cleanCode)
                             && roleRepo.existsByTenantIdAndCode(context.tenantId(), cleanCode)) {
@@ -172,8 +174,8 @@ public class UiRoleController {
     public String delete(@PathVariable Long id, RedirectAttributes ra) {
         try {
             transactionTemplate.executeWithoutResult(tx -> {
-                Role role = roleRepo.findById(id)
-                        .orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan"));
+                Role role = roleRepo.findByIdAndTenantId(id, context.tenantId())
+                        .orElseThrow(() -> new IllegalArgumentException("Role tidak ditemukan pada tenant aktif."));
 
                 long userCount = ((Number) em.createNativeQuery(
                         "SELECT COUNT(*) FROM core.user_role WHERE role_id = :id")

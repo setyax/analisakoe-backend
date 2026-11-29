@@ -4,6 +4,7 @@ import id.analisakoe.context.ContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.core.service.NumberRangeService;
 import id.analisakoe.fin.entity.CashBankTrx;
 import id.analisakoe.fin.repository.CashBankTrxRepository;
 import id.analisakoe.fin.service.JournalService;
@@ -21,6 +22,8 @@ public class CashAdvanceService {
 
     @Autowired
     private ContextService context;
+    @Autowired
+    private NumberRangeService numberRangeService;
     private final CashAdvanceRepository repo;
     private final CashBankTrxRepository cashRepo;
     private final JournalService journalService;
@@ -36,7 +39,10 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
     // ... (kode pembuatan nomor dokumen / docNo) ...
 
     CashAdvance ca = new CashAdvance();
+    ca.setTenantId(context.tenantId());
     ca.setCompanyId(companyId); // <-- TAMBAHKAN INI AGAR TERSIMPAN KE CABANG YANG BENAR
+    ca.setDocNo(numberRangeService.generate("CASH_ADVANCE", "CA", docDate,
+        context.tenantId(), companyId));
     ca.setDocDate(docDate);
     ca.setEmployeeId(employeeId);
     ca.setBankId(bankId);
@@ -50,13 +56,15 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
 
     @Transactional
     public void post(Long id) {
-        CashAdvance ca = repo.findById(id).orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan"));
+        CashAdvance ca = repo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan pada company aktif."));
         if (!"DRAFT".equals(ca.getStatus())) throw new BusinessException("Hanya Kas Bon DRAFT yang bisa diposting.");
 
         // 1. Catat Kas Keluar
         CashBankTrx cash = new CashBankTrx();
         cash.setTenantId(context.tenantId()); cash.setCompanyId(context.companyId());
-        cash.setDocNo("CB-CA-" + System.currentTimeMillis());
+        cash.setDocNo(numberRangeService.generate("CASH_ADVANCE_CASH", "CB-CA",
+            ca.getDocDate(), ca.getTenantId(), ca.getCompanyId()));
         cash.setDocDate(ca.getDocDate()); cash.setTrxType("OUT"); cash.setBankId(ca.getBankId());
         cash.setAmount(ca.getAmount()); cash.setRemarks("Pencairan Kas Bon: " + ca.getDocNo());
         cash.setStatus("POSTED");
@@ -75,14 +83,17 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
     /** Batal cair: hapus jurnal & kas keluar, kembali ke DRAFT. */
     @Transactional
     public void unpost(Long id) {
-        CashAdvance ca = repo.findById(id).orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan"));
+        CashAdvance ca = repo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan pada company aktif."));
         if (!"POSTED".equals(ca.getStatus()))
             throw new BusinessException("Hanya Kas Bon berstatus POSTED yang dapat dibatalkan cair.");
 
-        int deletedJv = journalService.deleteByTypeAndRemarks("CASH_ADVANCE", "Pencairan Kas Bon " + ca.getDocNo());
+        int deletedJv = journalService.deleteByTypeAndRemarks(ca.getTenantId(), ca.getCompanyId(),
+            "CASH_ADVANCE", "Pencairan Kas Bon " + ca.getDocNo());
         if (deletedJv == 0)
             throw new BusinessException("Jurnal pencairan tidak ditemukan. Kas Bon tidak diubah.");
-        cashRepo.deleteAll(cashRepo.findByRemarks("Pencairan Kas Bon: " + ca.getDocNo()));
+        cashRepo.deleteAll(cashRepo.findByTenantIdAndCompanyIdAndRemarks(
+            ca.getTenantId(), ca.getCompanyId(), "Pencairan Kas Bon: " + ca.getDocNo()));
 
         ca.setStatus("DRAFT");
         repo.save(ca);
@@ -91,14 +102,17 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
     /** Batal LPJ: hapus jurnal LPJ & kas masuk sisa, kembali ke POSTED. */
     @Transactional
     public void unpostSettle(Long id) {
-        CashAdvance ca = repo.findById(id).orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan"));
+        CashAdvance ca = repo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan pada company aktif."));
         if (!"SETTLED".equals(ca.getStatus()))
             throw new BusinessException("Hanya Kas Bon berstatus SETTLED yang dapat dibatalkan LPJ-nya.");
 
-        int deletedJv = journalService.deleteByTypeAndRemarks("LPJ", "LPJ Kas Bon " + ca.getDocNo());
+        int deletedJv = journalService.deleteByTypeAndRemarks(ca.getTenantId(), ca.getCompanyId(),
+            "LPJ", "LPJ Kas Bon " + ca.getDocNo());
         if (deletedJv == 0)
             throw new BusinessException("Jurnal LPJ tidak ditemukan. Kas Bon tidak diubah.");
-        cashRepo.deleteAll(cashRepo.findByRemarks("Pengembalian Sisa Kas Bon: " + ca.getDocNo()));
+        cashRepo.deleteAll(cashRepo.findByTenantIdAndCompanyIdAndRemarks(
+            ca.getTenantId(), ca.getCompanyId(), "Pengembalian Sisa Kas Bon: " + ca.getDocNo()));
 
         ca.setSettlementDate(null);
         ca.setExpenseAmount(null);
@@ -108,7 +122,8 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
     }
     @Transactional
     public void settle(Long id, LocalDate settleDate, BigDecimal expenseAmount, BigDecimal returnAmount, String remarks) {
-        CashAdvance ca = repo.findById(id).orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan"));
+        CashAdvance ca = repo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Kas Bon tidak ditemukan pada company aktif."));
         if (!"POSTED".equals(ca.getStatus())) throw new BusinessException("Hanya Kas Bon POSTED yang bisa di-LPJ.");
 
         ca.setSettlementDate(settleDate);
@@ -122,7 +137,8 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
         if (returnAmount.compareTo(BigDecimal.ZERO) > 0) {
             CashBankTrx cash = new CashBankTrx();
             cash.setTenantId(context.tenantId()); cash.setCompanyId(context.companyId());
-            cash.setDocNo("CB-LPJ-" + System.currentTimeMillis());
+            cash.setDocNo(numberRangeService.generate("CASH_ADVANCE_SETTLE", "CB-LPJ",
+                settleDate, ca.getTenantId(), ca.getCompanyId()));
             cash.setDocDate(settleDate); cash.setTrxType("IN"); cash.setBankId(ca.getBankId());
             cash.setAmount(returnAmount); cash.setRemarks("Pengembalian Sisa Kas Bon: " + ca.getDocNo());
             cash.setStatus("POSTED");

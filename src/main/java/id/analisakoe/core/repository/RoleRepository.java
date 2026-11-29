@@ -10,4 +10,5 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     Optional<Role> findByTenantIdAndCode(Long tenantId, String code);
     List<Role> findByTenantIdAndCodeIn(Long tenantId, List<String> codes);
     boolean existsByTenantIdAndCode(Long tenantId, String code);
+    Optional<Role> findByIdAndTenantId(Long id, Long tenantId);
 }

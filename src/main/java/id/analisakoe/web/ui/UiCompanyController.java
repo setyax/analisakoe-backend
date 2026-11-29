@@ -53,7 +53,8 @@ public class UiCompanyController {
         List<Object[]> companies = em.createNativeQuery(
                 "SELECT c.id, c.code, c.name, c.address, c.phone, c.email, c.status, " +
                 "       (SELECT COUNT(*) FROM core.user_company uc WHERE uc.company_id = c.id) " +
-                "FROM core.company c ORDER BY c.id")
+                "FROM core.company c WHERE c.tenant_id = :tenantId ORDER BY c.id")
+                .setParameter("tenantId", context.tenantId())
                 .getResultList();
         model.addAttribute("companies", companies);
         return "ui/master/company_list";
@@ -79,8 +80,10 @@ public class UiCompanyController {
 
         try {
             Object[] row = (Object[]) em.createNativeQuery(
-                    "SELECT id, code, name, address, phone, email, status FROM core.company WHERE id = :id")
-                    .setParameter("id", id).getSingleResult();
+                    "SELECT id, code, name, address, phone, email, status FROM core.company "
+                    + "WHERE id = :id AND tenant_id = :tenantId")
+                    .setParameter("id", id).setParameter("tenantId", context.tenantId())
+                    .getSingleResult();
 
             Map<String, Object> c = new HashMap<>();
             c.put("id", row[0]);
@@ -144,14 +147,15 @@ public class UiCompanyController {
                 } else {
                     em.createNativeQuery(
                             "UPDATE core.company SET code = :code, name = :name, address = :addr, " +
-                            "phone = :phone, email = :email, status = :status, updated_at = now() WHERE id = :id")
+                            "phone = :phone, email = :email, status = :status, updated_at = now() "
+                            + "WHERE id = :id AND tenant_id = :tenantId")
                       .setParameter("code", code)
                       .setParameter("name", name)
                       .setParameter("addr", address)
                       .setParameter("phone", phone)
                       .setParameter("email", email)
                       .setParameter("status", statusVal)
-                      .setParameter("id", id)
+                      .setParameter("id", id).setParameter("tenantId", tenantId)
                       .executeUpdate();
                     ra.addFlashAttribute("success", "Company \"" + name + "\" berhasil diupdate.");
                 }
@@ -180,8 +184,10 @@ public class UiCompanyController {
                         "Tidak bisa dihapus. Company ini di-assign ke " + usedByUsers + " user. " +
                         "Lepaskan assignment user terlebih dahulu.");
                 }
-                int deleted = em.createNativeQuery("DELETE FROM core.company WHERE id = :id")
-                        .setParameter("id", id).executeUpdate();
+                int deleted = em.createNativeQuery(
+                        "DELETE FROM core.company WHERE id = :id AND tenant_id = :tenantId")
+                        .setParameter("id", id).setParameter("tenantId", context.tenantId())
+                        .executeUpdate();
                 if (deleted == 0) {
                     throw new IllegalStateException("Company tidak ditemukan.");
                 }

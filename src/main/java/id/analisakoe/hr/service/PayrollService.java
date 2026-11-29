@@ -40,9 +40,15 @@ public class PayrollService {
         this.journalService = journalService;
     }
 
+    private PayrollRun ownedRun(Long id) {
+        return runRepo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Payroll tidak ditemukan pada company aktif."));
+    }
+
     @Transactional
     public PayrollRun processPayroll(String period) {
-        PayrollRun run = runRepo.findByPeriod(period).orElse(null);
+        PayrollRun run = runRepo.findByTenantIdAndCompanyIdAndPeriod(
+            context.tenantId(), context.companyId(), period).orElse(null);
 
         if (run != null) {
             if (!"DRAFT".equals(run.getStatus())) {
@@ -64,7 +70,8 @@ public class PayrollService {
         LocalDate start = ym.atDay(1);
         LocalDate end = ym.atEndOfMonth();
 
-        List<Employee> employees = empRepo.findByTenantIdAndStatus(context.tenantId(), "ACTIVE");
+        List<Employee> employees = empRepo.findByTenantIdAndCompanyIdAndStatus(
+            context.tenantId(), context.companyId(), "ACTIVE");
         BigDecimal totalGross = BigDecimal.ZERO;
         BigDecimal totalDeduction = BigDecimal.ZERO;
         BigDecimal totalNet = BigDecimal.ZERO;
@@ -140,7 +147,7 @@ public class PayrollService {
 
     @Transactional
     public void postPayroll(Long id) {
-        PayrollRun run = runRepo.findById(id).orElseThrow(() -> new BusinessException("Payroll tidak ditemukan"));
+        PayrollRun run = ownedRun(id);
         if (!"DRAFT".equals(run.getStatus())) throw new BusinessException("Payroll sudah diposting.");
 
         BigDecimal totalBpjs = run.getDetails().stream().map(PayrollDtl::getBpjsDeduction).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -149,12 +156,14 @@ public class PayrollService {
         // Karena BPJS ditanggung perusahaan, jurnal Beban Gaji adalah Total Gross (Net + PPh21).
         // (Tidak ada hutang BPJS yang dipotong dari karyawan)
         
-        journalService.createJournal(run.getTenantId(), run.getCompanyId(), YearMonth.parse(run.getPeriod()).atEndOfMonth(), "PAYROLL", "Payroll " + run.getPeriod(), List.of(
-            new JournalService.JournalLine("6105", run.getTotalGross(), BigDecimal.ZERO, "Beban Gaji"),
-            new JournalService.JournalLine("2204", BigDecimal.ZERO, totalPph, "Hutang PPh 21"),
-            new JournalService.JournalLine("2203", BigDecimal.ZERO, run.getTotalNet(), "Hutang Gaji")
-            // (Jika BPJS ditanggung perusahaan, perusahaan mencatat Beban BPJS dan Hutang BPJS secara terpisah di luar jurnal payroll karyawan)
-        ));
+        List<JournalService.JournalLine> lines = new java.util.ArrayList<>();
+        lines.add(new JournalService.JournalLine("6105", run.getTotalGross(), BigDecimal.ZERO, "Beban Gaji"));
+        if (totalPph.signum() > 0)
+            lines.add(new JournalService.JournalLine("2204", BigDecimal.ZERO, totalPph, "Hutang PPh 21"));
+        lines.add(new JournalService.JournalLine("2203", BigDecimal.ZERO, run.getTotalNet(), "Hutang Gaji"));
+        // (Jika BPJS ditanggung perusahaan, perusahaan mencatat Beban BPJS dan Hutang BPJS secara terpisah di luar jurnal payroll karyawan)
+        journalService.createJournal(run.getTenantId(), run.getCompanyId(), YearMonth.parse(run.getPeriod()).atEndOfMonth(),
+            "PAYROLL", "Payroll " + run.getPeriod(), lines);
 
         run.setStatus("POSTED");
         runRepo.save(run);
@@ -165,11 +174,12 @@ public class PayrollService {
      */
     @Transactional
     public void unpostPayroll(Long id) {
-        PayrollRun run = runRepo.findById(id).orElseThrow(() -> new BusinessException("Payroll tidak ditemukan"));
+        PayrollRun run = ownedRun(id);
         if (!"POSTED".equals(run.getStatus()))
             throw new BusinessException("Hanya Payroll berstatus POSTED yang dapat di-unpost.");
 
-        int deleted = journalService.deleteByTypeAndRemarks("PAYROLL", "Payroll " + run.getPeriod());
+        int deleted = journalService.deleteByTypeAndRemarks(run.getTenantId(), run.getCompanyId(),
+            "PAYROLL", "Payroll " + run.getPeriod());
         if (deleted == 0)
             throw new BusinessException("Jurnal posting tidak ditemukan. Payroll tidak diubah.");
 
@@ -180,7 +190,7 @@ public class PayrollService {
     /** Hapus payroll run — hanya DRAFT. Detail ikut terhapus (orphanRemoval). */
     @Transactional
     public void deletePayroll(Long id) {
-        PayrollRun run = runRepo.findById(id).orElseThrow(() -> new BusinessException("Payroll tidak ditemukan"));
+        PayrollRun run = ownedRun(id);
         if (!"DRAFT".equals(run.getStatus()))
             throw new BusinessException("Hanya Payroll berstatus DRAFT yang dapat dihapus. Unpost dulu jika sudah diposting.");
         runRepo.delete(run);

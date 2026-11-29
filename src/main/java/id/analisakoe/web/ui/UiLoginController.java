@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Controller
 @RequestMapping("/ui")
@@ -67,22 +68,26 @@ public class UiLoginController {
                 );
             }
 
-            // 1. Ambil Permission dari Database
-List<String> userPerms = new ArrayList<>();
-List<?> perms = em.createNativeQuery("SELECT permission_code FROM sys.user_permission WHERE user_id = :id")
+            // 1. Gabungkan permission langsung (sys.user_permission) dengan permission peran
+            //    (core.role_permission, sudah masuk ke resp.permissions() dari Spring Security).
+            //    Tanpa ini, perubahan di halaman Role tidak berpengaruh pada sesi UI.
+            Set<String> userPerms = resp.user().permissions() == null
+                ? new java.util.HashSet<>() : new java.util.HashSet<>(resp.user().permissions());
+            List<?> perms = em.createNativeQuery(
+                    "SELECT permission_code FROM sys.user_permission WHERE user_id = :id")
                   .setParameter("id", resp.user().id()).getResultList();
-for (Object p : perms) userPerms.add((String) p);
+            for (Object p : perms) userPerms.add((String) p);
 
-// 2. Buat SessionUser dengan permission dari database
-SessionUser user = new SessionUser(
-    resp.user().id(),
-    resp.user().username(),
-    resp.user().fullName(),
-    resp.accessToken(),
-    resp.refreshToken(),
-    resp.user().roles(),
-    new java.util.HashSet<>(userPerms) // <-- Gunakan permission dari DB
-);
+            // 2. Buat SessionUser dengan gabungan permission
+            SessionUser user = new SessionUser(
+                resp.user().id(),
+                resp.user().username(),
+                resp.user().fullName(),
+                resp.accessToken(),
+                resp.refreshToken(),
+                resp.user().roles(),
+                userPerms
+            );
             user.setTenantId(tenantId);
 
             // 2. AMBIL DAFTAR CABANG DARI DATABASE BERDASARKAN USER ID
