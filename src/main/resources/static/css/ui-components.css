@@ -433,12 +433,14 @@ td span[style*="color:#cbd5e1"] {
     background: transparent !important;
     color: #e2e8f0 !important;
 }
-#appSidebar li[onclick] > span:first-child {
+#appSidebar li[onclick] > span:first-child,
+#appSidebar li[onclick] .menu-group-row > span:first-child {
     background: transparent !important;
     color: #e2e8f0 !important;
     border: 0 !important;
     box-shadow: none !important;
-    padding: 0;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 /* Baris header grup dipisah dari submenu agar submenu tidak menjadi flex item. */
 #appSidebar li[onclick] > .menu-group-row {
