@@ -102,6 +102,8 @@
 
         top.appendChild(search);
         top.appendChild(perPageLabel);
+        // Halaman dengan filter server-side menyembunyikan bar atas agar judul tabel tidak turun.
+        if (table.dataset.erpPagination === 'bottom-only') top.style.display = 'none';
         table.parentNode.insertBefore(top, table);
 
         // ===== Bottom bar =====

@@ -1,6 +1,23 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<style>
+.erp-table {
+    border-collapse: collapse; /* Menyatukan border agar tidak ada jarak aneh */
+    table-layout: fixed; /* Mengunci lebar kolom agar header dan body sejajar */
+    width: 100%;
+}
+
+.erp-table th,
+.erp-table td {
+    vertical-align: middle !important; /* Memaksa teks rata tengah secara vertikal */
+}
+
+.erp-table thead th {
+    padding: 12px 8px; /* Sesuaikan padding agar tidak terlalu tinggi/rendah */
+    white-space: nowrap; /* Mencegah teks header turun ke baris baru */
+}
+</style>
 <body>
 <div class="app-layout">
     <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>

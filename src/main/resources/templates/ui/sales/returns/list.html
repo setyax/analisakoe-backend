@@ -8,25 +8,23 @@
         <header th:replace="~{fragments/header :: header}"></header>
         <section class="app-content">
             <div class="erp-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
-                    <div>
-                        <h3 style="margin:0 0 4px 0;">Sales Returns</h3>
-                        <p style="margin:0; color:#475569; font-size:13px;">Buat, ubah, post/unpost, dan hapus retur penjualan.</p>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:nowrap; margin-bottom:8px;">
+                    <h3 style="margin:0; line-height:1.4; flex:0 0 auto;">Sales Returns</h3>
+                    <div style="display:flex; gap:8px; align-items:center; flex:0 0 auto; min-width:0;">
+                        <form th:action="@{/ui/sales/returns}" method="get" style="display:flex; gap:8px; align-items:center; margin:0; flex:0 0 auto;">
+                            <input type="search" name="q" th:value="${q}" placeholder="Cari retur..." aria-label="Cari retur penjualan" style="flex:0 0 100px; width:100px; max-width:100px; min-width:0; margin:0;">
+                            <button type="submit" class="erp-btn erp-btn-primary" style="flex:0 0 auto; width:auto; padding:6px 10px;">Cari</button>
+                            <a th:href="@{/ui/sales/returns}" class="erp-btn" style="background:#e2e8f0; color:#334155; text-decoration:none; flex:0 0 auto;">Reset</a>
+                        </form>
+                        <a th:if="${uiCanWrite}" th:href="@{/ui/sales/returns/new}" class="erp-btn erp-btn-primary" data-ui-mutate style="text-decoration:none; flex:0 0 auto; padding:6px 10px;">+ Tambah Retur</a>
                     </div>
-                    <a th:if="${uiCanWrite}" th:href="@{/ui/sales/returns/new}" class="erp-btn erp-btn-primary" data-ui-mutate style="text-decoration:none;">+ Tambah Retur</a>
                 </div>
 
                 <div th:if="${success}" class="success-msg" th:text="${success}" style="margin-bottom:10px;"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
 
-                <form th:action="@{/ui/sales/returns}" method="get" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px 0;">
-                    <input type="search" name="q" th:value="${q}" placeholder="Cari no. dokumen / remarks..." aria-label="Cari retur penjualan" style="max-width:340px; margin:0;">
-                    <button type="submit" class="erp-btn erp-btn-primary">Cari</button>
-                    <a th:href="@{/ui/sales/returns}" class="erp-btn" style="background:#e2e8f0; color:#334155; text-decoration:none;">Reset</a>
-                </form>
-
                 <div style="overflow-x:auto;">
-                    <table data-erp-list class="erp-table">
+                    <table data-erp-list data-erp-pagination="bottom-only" class="erp-table">
                         <thead>
                         <tr>
                             <th style="width:160px;">No. Dokumen</th>

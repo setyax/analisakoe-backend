@@ -216,6 +216,11 @@ body.sidebar-hidden #appSidebar { display: none; }
     margin: 0;
 }
 
+/* Samakan posisi judul tabel: sebagian template memakai padding/margin inline 20px. */
+.app-content > .erp-container[style*="padding:20px"],
+.app-content > .erp-container[style*="padding: 20px"] { padding: 14px !important; }
+.app-content > .erp-container > h3:first-child { margin: 0 0 10px !important; }
+
 .erp-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 .erp-table th {
     background: var(--erp-th);

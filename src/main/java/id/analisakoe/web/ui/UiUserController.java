@@ -48,12 +48,15 @@ public class UiUserController {
 
     // ==================== LIST USER ====================
     @GetMapping
-    public String list(HttpSession session, Model model) {
+    public String list(@RequestParam(required = false) String q,
+                       HttpSession session, Model model) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         model.addAttribute("user", user);
         model.addAttribute("pageTitle", "User Management");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
+        model.addAttribute("q", q);
 
+        String search = (q == null || q.isBlank()) ? null : "%" + q.toLowerCase() + "%";
         List<Object[]> users = em.createNativeQuery(
                 "SELECT u.id, u.username, u.full_name, u.status, u.email, " +
                 "       dc.name " +
@@ -61,9 +64,12 @@ public class UiUserController {
                 "LEFT JOIN core.company dc ON dc.id = u.default_company_id " +
                 "WHERE u.tenant_id = :tenantId AND EXISTS " +
                 "(SELECT 1 FROM core.user_company uc WHERE uc.user_id = u.id AND uc.company_id = :compId) " +
+                "AND (CAST(:search AS text) IS NULL OR LOWER(u.username) LIKE :search " +
+                "     OR LOWER(u.full_name) LIKE :search OR LOWER(u.email) LIKE :search) " +
                 "ORDER BY u.id")
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("compId", context.companyId())
+                .setParameter("search", search)
                 .getResultList();
         model.addAttribute("users", users);
 
