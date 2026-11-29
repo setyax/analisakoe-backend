@@ -398,5 +398,89 @@
         });
     })();
 </script>
+<script>
+    /* P2 accessibility: header tabel, nama kontrol, dan struktur list sidebar. */
+    (function(){
+        function hasAccessibleName(el){
+            if ((el.getAttribute('aria-label') || '').trim()) return true;
+            if ((el.getAttribute('aria-labelledby') || '').trim()) return true;
+            if ((el.getAttribute('title') || '').trim()) return true;
+            if (el.labels && el.labels.length) return true;
+            var id = el.getAttribute('id');
+            return !!(id && document.querySelector('label[for="' + id + '"]'));
+        }
+
+        function describeRow(el){
+            var row = el.closest('tr');
+            if (!row) return null;
+            var cells = Array.from(row.querySelectorAll('td, th')).filter(function(c){ return c !== el.parentElement; });
+            var text = cells.map(function(c){ return c.textContent.trim(); }).filter(Boolean).join(' | ');
+            return text ? text.substring(0, 120) : null;
+        }
+
+        function toHeader(cell, scope){
+            if (cell.tagName === 'TH') {
+                cell.setAttribute('scope', scope);
+                return;
+            }
+            var th = document.createElement('th');
+            th.innerHTML = cell.innerHTML;
+            Array.from(cell.attributes).forEach(function(a){ th.setAttribute(a.name, a.value); });
+            th.setAttribute('scope', scope);
+            cell.parentNode.replaceChild(th, cell);
+        }
+
+        function ensureTableHeaders(){
+            document.querySelectorAll('table').forEach(function(table){
+                var head = table.querySelector('thead');
+                if (head) {
+                    head.querySelectorAll('tr > td').forEach(function(cell){ toHeader(cell, 'col'); });
+                    head.querySelectorAll('th').forEach(function(th){
+                        if (!th.hasAttribute('scope')) th.setAttribute('scope', 'col');
+                    });
+                } else {
+                    // Tabel lama tanpa thead: baris pertama dianggap header kolom.
+                    var first = table.querySelector('tr');
+                    if (first && first.children.length > 1 && !first.querySelector('input, select, textarea')) {
+                        Array.from(first.children).forEach(function(cell){ toHeader(cell, 'col'); });
+                    }
+                }
+
+                // Header baris membuat tabel key-value dan tabel daftar bisa
+                // dinavigasi pembaca layar, termasuk sel pertama berisi radio.
+                Array.from(table.querySelectorAll('tr')).forEach(function(row){
+                    if (head && row.closest('thead')) return;
+                    if (!head && table.querySelector('tr') === row) return;
+                    if (row.querySelectorAll(':scope > td, :scope > th').length < 2) return;
+                    var first = row.firstElementChild;
+                    if (!first || first.tagName !== 'TD' || first.hasAttribute('colspan')) return;
+                    toHeader(first, 'row');
+                });
+            });
+        }
+
+        function ensureControlNames(){
+            document.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(function(el){
+                if (hasAccessibleName(el)) return;
+                var type = (el.getAttribute('type') || el.tagName.toLowerCase()).toLowerCase();
+                if (type === 'radio' || type === 'checkbox') {
+                    el.setAttribute('aria-label', (type === 'radio' ? 'Pilih baris ' : 'Pilih ') + (describeRow(el) || (el.getAttribute('name') || 'opsi ini')));
+                } else {
+                    var hint = (el.getAttribute('placeholder') || '').trim();
+                    if (!hint) {
+                        var name = el.getAttribute('name') || el.getAttribute('id') || type;
+                        hint = 'Isi ' + name.replace(/\[\d+\]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+                    }
+                    el.setAttribute('aria-label', hint);
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function(){
+            ensureTableHeaders();
+            ensureControlNames();
+        });
+    })();
+</script>
 </head>
 </html>

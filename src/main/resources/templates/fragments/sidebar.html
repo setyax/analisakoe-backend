@@ -159,11 +159,21 @@
                 icon.textContent = '+';
                 localStorage.setItem('sidebar-state-' + menuId, 'closed');
             }
+            var label = headerElement ? headerElement.querySelector(':scope > span[role="button"]') : null;
+            if (label) label.setAttribute('aria-expanded', menu.style.display === 'block' ? 'true' : 'false');
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm'];
             var currentPath = window.location.pathname;
+
+            // Submenu harus menjadi anak dari LI induknya agar struktur list valid.
+            document.querySelectorAll('#appSidebar > ul > ul').forEach(function(submenu){
+                var parent = submenu.previousElementSibling;
+                if (parent && parent.tagName === 'LI' && parent.hasAttribute('onclick')) {
+                    parent.appendChild(submenu);
+                }
+            });
 
             menus.forEach(function(menuId) {
                 var state = localStorage.getItem('sidebar-state-' + menuId);
@@ -193,11 +203,19 @@
                 }
             });
 
-            // Group menu bisa dipakai dengan keyboard (Enter/Spasi).
+            // Group menu bisa dipakai dengan keyboard. role="button" diletakkan
+            // pada span di dalam LI agar tidak merusak struktur <ul>/<li>.
             document.querySelectorAll('#appSidebar li[onclick]').forEach(function(group){
-                group.setAttribute('role', 'button');
-                group.setAttribute('tabindex', '0');
-                group.addEventListener('keydown', function(e){
+                group.removeAttribute('role');
+                group.removeAttribute('tabindex');
+                var label = group.querySelector(':scope > span:first-child');
+                if (!label) return;
+                label.setAttribute('role', 'button');
+                label.setAttribute('tabindex', '0');
+                label.setAttribute('aria-label', 'Buka menu ' + label.textContent.trim());
+                var submenu = group.querySelector(':scope > ul');
+                label.setAttribute('aria-expanded', submenu && submenu.style.display === 'block' ? 'true' : 'false');
+                label.addEventListener('keydown', function(e){
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         group.click();

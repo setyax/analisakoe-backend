@@ -69,7 +69,7 @@ body, html { height: 100%; }
     display: block;
     padding: 6px 12px 6px 32px;
     font-size: 12.5px;
-    color: var(--erp-sidebar-ink);
+    color: var(--erp-sidebar-ink) !important;
     text-decoration: none;
 }
 
@@ -181,6 +181,19 @@ body.sidebar-hidden #appSidebar { display: none; }
     font-size: 13px;
 }
 .erp-table tr:hover td { background: #f8fafc; }
+/* Header baris hasil konversi P2 tampil seperti sel biasa, bukan header kolom gelap. */
+.erp-table tbody th[scope="row"],
+table tbody th[scope="row"] {
+    background: transparent;
+    color: var(--erp-body);
+    font-weight: 600;
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: normal;
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--erp-line);
+}
 .erp-table th.erp-sortable { cursor: pointer; user-select: none; }
 .erp-table th.erp-sortable::after { content: " ⇅"; opacity: .6; font-size: 10px; margin-left: 4px; }
 .erp-table th.erp-sortable.sort-asc::after { content: " ▲"; opacity: 1; }
@@ -207,6 +220,13 @@ body.sidebar-hidden #appSidebar { display: none; }
     color: #fff;
 }
 .erp-btn-sm:hover { background: #6f3f1e; }
+.erp-btn-sm:disabled,
+.erp-btn:disabled {
+    background: #e2e8f0 !important;
+    color: #475569 !important;
+    border-color: #cbd5e1 !important;
+    cursor: not-allowed;
+}
 
 .erp-form-grid {
     display: grid;
@@ -310,7 +330,13 @@ tr.row-selected-highlight td:last-child { border-right: 2px solid var(--erp-prim
 }
 .erp-pagination-nav a:hover { background: #e2e8f0; border-color: #94a3b8; }
 .erp-pagination-nav a.active { background: var(--erp-th); color: #fff; border-color: var(--erp-th); }
-.erp-pagination-nav a.disabled { opacity: .4; cursor: not-allowed; }
+.erp-pagination-nav a.disabled {
+    opacity: 1;
+    color: #475569;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    cursor: not-allowed;
+}
 .erp-pagination-nav .ellipsis { display: inline-block; padding: 5px 8px; color: var(--erp-muted); font-size: 12px; }
 
 /* Feedback seragam: toast + modal konfirmasi */
@@ -360,6 +386,57 @@ tr.row-selected-highlight td:last-child { border-right: 2px solid var(--erp-prim
 .erp-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .erp-modal-confirm { background: var(--erp-primary); color: #fff; }
 .erp-modal-cancel { background: #e2e8f0; color: var(--erp-ink); }
+
+/* Kontras P2: override inline style lama tanpa mengubah logika bisnis. */
+[style*="background:#3b82f6"],
+[style*="background: #3b82f6"] {
+    background: #1d4ed8 !important;
+    color: #fff !important;
+}
+
+[style*="background:#10b981"],
+[style*="background: #10b981"],
+a[style*="background:#10b981"],
+button[style*="background:#10b981"],
+.erp-btn-sm[style*="background:#10b981"],
+.btn-act[style*="background:#10b981"] {
+    background: #047857 !important;
+    color: #fff !important;
+}
+
+[style*="color:#94a3b8"],
+[style*="color: #94a3b8"],
+[style*="color:#cbd5e1"],
+[style*="color: #cbd5e1"],
+[style*="color:#3b82f6"],
+[style*="color: #3b82f6"],
+[style*="color:#0ea5e9"],
+[style*="color: #0ea5e9"],
+[style*="color:#10b981"],
+[style*="color: #10b981"],
+[style*="color:red"],
+[style*="color: red"],
+[style*="color:gray"],
+[style*="color: gray"],
+[style*="color:orange"],
+[style*="color: orange"],
+td span[style*="color:#cbd5e1"] {
+    color: #475569 !important;
+}
+
+/* Sidebar: teks group harus tetap terang di atas latar gelap. */
+#appSidebar li[onclick] {
+    background: transparent !important;
+    color: #e2e8f0 !important;
+}
+#appSidebar li[onclick] > span:first-child {
+    background: transparent !important;
+    color: #e2e8f0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0;
+}
+#appSidebar .toggle-icon { color: #93c5fd !important; }
 
 .ui-blocked { display: none !important; }
 
