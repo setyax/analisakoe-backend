@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
+                    <div>
+                        <h3 style="margin:0 0 4px 0;">Sales Returns</h3>
+                        <p style="margin:0; color:#475569; font-size:13px;">Buat, ubah, post/unpost, dan hapus retur penjualan.</p>
+                    </div>
+                    <a th:if="${uiCanWrite}" th:href="@{/ui/sales/returns/new}" class="erp-btn erp-btn-primary" data-ui-mutate style="text-decoration:none;">+ Tambah Retur</a>
+                </div>
+
+                <div th:if="${success}" class="success-msg" th:text="${success}" style="margin-bottom:10px;"></div>
+                <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
+
+                <form th:action="@{/ui/sales/returns}" method="get" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px 0;">
+                    <input type="search" name="q" th:value="${q}" placeholder="Cari no. dokumen / remarks..." aria-label="Cari retur penjualan" style="max-width:340px; margin:0;">
+                    <button type="submit" class="erp-btn erp-btn-primary">Cari</button>
+                    <a th:href="@{/ui/sales/returns}" class="erp-btn" style="background:#e2e8f0; color:#334155; text-decoration:none;">Reset</a>
+                </form>
+
+                <div style="overflow-x:auto;">
+                    <table data-erp-list class="erp-table">
+                        <thead>
+                        <tr>
+                            <th style="width:160px;">No. Dokumen</th>
+                            <th style="width:120px;">Tanggal</th>
+                            <th>Customer</th>
+                            <th style="text-align:right; width:160px;">Total</th>
+                            <th style="width:110px;">Status</th>
+                            <th style="width:320px;">Aksi</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(returns.content)}">
+                            <td colspan="6" style="text-align:center; padding:24px; color:#475569;">Belum ada data retur.</td>
+                        </tr>
+                        <tr th:each="r : ${returns.content}">
+                            <td><strong th:text="${r.docNo}">SR/...</strong></td>
+                            <td th:text="${r.docDate != null ? #temporals.format(r.docDate, 'dd-MM-yyyy') : '-'}">-</td>
+                            <td th:text="${r.customerName} ?: '-'">-</td>
+                            <td style="text-align:right;" th:text="${#numbers.formatDecimal(r.totalAmount ?: 0, 1, 'POINT', 2, 'COMMA')}">0,00</td>
+                            <td th:text="${r.status}">DRAFT</td>
+                            <td style="white-space:nowrap;">
+                                <a th:if="${uiCanWrite}" th:href="@{/ui/sales/returns/{id}/edit(id=${r.id})}" class="erp-btn-sm" style="background:#dbeafe;color:#1d4ed8;text-decoration:none;">Edit</a>
+                                <button th:if="${uiCanWrite}" type="button" class="erp-btn-sm" style="background:#fee2e2;color:#b91c1c;"
+                                        th:attr="data-delete-url=@{/ui/sales/returns/{id}(id=${r.id})}"
+                                        onclick="deleteReturn(this)">Hapus</button>
+                                <form th:if="${uiCanWrite}" th:action="@{/ui/sales/returns/{id}/confirm(id=${r.id})}" method="post" style="display:inline;" data-ui-mutate>
+                                    <button type="submit" class="erp-btn-sm" style="background:#dcfce7;color:#166534;">Confirm</button>
+                                </form>
+                                <form th:if="${uiCanWrite}" th:action="@{/ui/sales/returns/{id}/unconfirm(id=${r.id})}" method="post" style="display:inline;" data-ui-mutate>
+                                    <button type="submit" class="erp-btn-sm" style="background:#fef9c3;color:#854d0e;">Unconfirm</button>
+                                </form>
+                                <form th:if="${uiCanWrite}" th:action="@{/ui/sales/returns/{id}/void(id=${r.id})}" method="post" style="display:inline;" data-ui-mutate onsubmit="return confirm('Void retur ini?');">
+                                    <button type="submit" class="erp-btn-sm" style="background:#fee2e2;color:#991b1b;">Void</button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+async function deleteReturn(button) {
+    if (!confirm('Hapus retur ini? Tindakan ini tidak dapat dibatalkan.')) return;
+    button.disabled = true;
+    try {
+        const response = await fetch(button.dataset.deleteUrl, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!response.ok || response.redirected) {
+            let message = 'Gagal menghapus retur.';
+            try { message = (await response.text()) || message; } catch (ignored) {}
+            throw new Error(message + ' (HTTP ' + response.status + ')');
+        }
+        window.location.reload();
+    } catch (error) {
+        alert(error.message || 'Gagal menghapus retur.');
+        button.disabled = false;
+    }
+}
+</script>
+</body>
+</html>
