@@ -15,6 +15,7 @@
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
+                <div style="overflow-x:auto;"> <!-- scroll horizontal di layar sempit, konsisten dengan list lain -->
                 <table data-erp-list class="erp-table" style="margin-bottom: 15px; table-layout: fixed;">
                     <thead>
                         <tr>
@@ -24,7 +25,8 @@
                             <th style="width: 140px;">Requestor</th>
                             <th>Remarks</th>
                             <th style="width: 105px;">Status</th>
-                            <th style="width: 260px; text-align:center;">Aksi</th>
+                            <!-- 4 tombol (Detail/Edit/Cancel/Hapus) butuh ~271px; 290px agar muat satu baris -->
+                            <th style="width: 290px; text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -56,6 +58,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </section>
     </main>

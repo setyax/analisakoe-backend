@@ -228,6 +228,11 @@
     justify-content: center;
     align-items: center;
     white-space: nowrap;
+    /* Kolom aksi bisa lebih sempit dari kebutuhan tombol (table-layout: fixed);
+       tanpa wrap, overflow flex dengan justify-content:center meluber dua arah
+       dan tombol masuk ke kolom sebelah (mis. kolom Status). */
+    flex-wrap: wrap;
+    row-gap: 4px;
 }
 .row-btn {
     display: inline-flex;
