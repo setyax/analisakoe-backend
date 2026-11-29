@@ -94,6 +94,7 @@ public class UiCogsReportController {
         BigDecimal grandTotalQty = BigDecimal.ZERO;
         BigDecimal grandTotalQtyBase = BigDecimal.ZERO;
         int rowCount = 0;
+        List<StockValuationService.ConversionLine> conversions = new ArrayList<>();
 
         try {
             StringBuilder sql = new StringBuilder(
@@ -151,20 +152,27 @@ public class UiCogsReportController {
                 m.put("cogsTotal", row[8] != null ? new BigDecimal(row[8].toString()) : BigDecimal.ZERO);
                 m.put("uomCode", row[9] != null ? row[9].toString() : "-");
 
-                // ====== KONVERSI QTY KE SATUAN DASAR (BASE UOM) ======
+                // ====== KONVERSI QTY KE SATUAN DASAR (BASE UOM) — DIBATCH ======
                 BigDecimal qtyLine = (BigDecimal) m.get("qty");
                 Long uomId = row[10] != null ? ((Number) row[10]).longValue() : null;
-                BigDecimal qtyBase = stockValuationService
-                    .convertLineToBase((Long) m.get("itemId"), uomId, qtyLine, BigDecimal.ZERO)[0];
-                m.put("qtyBase", qtyBase);
+                conversions.add(new StockValuationService.ConversionLine(
+                    (Long) m.get("itemId"), uomId, qtyLine, BigDecimal.ZERO));
+                m.put("qtyBase", BigDecimal.ZERO);
                 m.put("baseUomCode", row[11] != null ? row[11].toString() : "-");
                 cogsList.add(m);
 
                 grandTotalCogs = grandTotalCogs.add((BigDecimal) m.get("cogsTotal"));
                 grandTotalQty = grandTotalQty.add(qtyLine);
-                grandTotalQtyBase = grandTotalQtyBase.add(qtyBase);
                 rowCount++;
             }
+
+            List<BigDecimal[]> converted = stockValuationService.convertLinesToBase(conversions);
+            for (int i = 0; i < cogsList.size(); i++) {
+                BigDecimal qtyBase = converted.get(i)[0];
+                cogsList.get(i).put("qtyBase", qtyBase);
+                grandTotalQtyBase = grandTotalQtyBase.add(qtyBase);
+            }
+            System.out.println("[COGS] Batch conversion for " + conversions.size() + " lines");
         } catch (Exception e) {
             System.err.println("[COGS] ERROR loading COGS: " + e.getClass().getName() + " - " + e.getMessage());
             e.printStackTrace();

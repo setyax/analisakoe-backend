@@ -10,7 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 @Service("stockValuationService")
 public class StockValuationService {
@@ -23,83 +29,203 @@ public class StockValuationService {
 
     private Long tenant() { return context.tenantId(); }
 
+    /** Satu baris dokumen yang perlu dikonversi ke satuan dasar item. */
+    public static final class ConversionLine {
+        public final Long itemId;
+        public final Long uomId;
+        public final BigDecimal qty;
+        public final BigDecimal unitCost;
+
+        public ConversionLine(Long itemId, Long uomId, BigDecimal qty, BigDecimal unitCost) {
+            this.itemId = itemId;
+            this.uomId = uomId;
+            this.qty = qty;
+            this.unitCost = unitCost;
+        }
+    }
+
+    private static final class ConversionPair {
+        private final Long from;
+        private final Long to;
+
+        private ConversionPair(Long from, Long to) {
+            this.from = from;
+            this.to = to;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof ConversionPair)) return false;
+            ConversionPair other = (ConversionPair) obj;
+            return java.util.Objects.equals(from, other.from) && java.util.Objects.equals(to, other.to);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(from, to);
+        }
+    }
+
     /**
      * Konversi qty & unit cost dari satuan dokumen (uomId) ke satuan dasar item.
      * Return: [0] = qty dalam satuan dasar, [1] = unit cost per satuan dasar.
      * Nilai total tetap konsisten: qtyBase * costBase == qtyLine * costLine.
      */
     public BigDecimal[] convertLineToBase(Long itemId, Long uomId, BigDecimal qty, BigDecimal unitCost) {
-        BigDecimal zero = BigDecimal.ZERO;
-        BigDecimal q = qty == null ? zero : qty;
-        BigDecimal c = unitCost == null ? zero : unitCost;
-        if (uomId == null) return new BigDecimal[]{ q, c };
+        return convertLinesToBase(List.of(new ConversionLine(itemId, uomId, qty, unitCost))).get(0);
+    }
 
-        List<?> baseRows = em.createNativeQuery("SELECT base_uom_id, uom_set_id FROM md.item WHERE id = :id")
-            .setParameter("id", itemId).getResultList();
-        if (baseRows.isEmpty() || baseRows.get(0) == null) return new BigDecimal[]{ q, c };
-        Object[] itemRow = (Object[]) baseRows.get(0);
-        Long baseUom = itemRow[0] == null ? null : ((Number) itemRow[0]).longValue();
-        Long itemSetId = itemRow[1] == null ? null : ((Number) itemRow[1]).longValue();
-        if (baseUom == null || baseUom.equals(uomId)) return new BigDecimal[]{ q, c };
+    /**
+     * Versi batch: semua metadata item, faktor konversi, dan UoM set diambil
+     * dalam maksimal tiga query native, bukan satu query per baris.
+     * Urutan hasil selalu mengikuti urutan input.
+     */
+    public List<BigDecimal[]> convertLinesToBase(List<ConversionLine> lines) {
+        List<BigDecimal[]> results = new ArrayList<>();
+        if (lines == null || lines.isEmpty()) return results;
 
-        BigDecimal lineF = null;
-        BigDecimal baseF = null;
+        Set<Long> itemIds = new LinkedHashSet<>();
+        Set<Long> uomIds = new LinkedHashSet<>();
 
-        // 1) Konversi langsung di md.uom_conversion
-        List<?> f = em.createNativeQuery("SELECT factor FROM md.uom_conversion WHERE from_uom_id = :f AND to_uom_id = :t")
-            .setParameter("f", uomId).setParameter("t", baseUom).getResultList();
-        if (!f.isEmpty()) {
-            lineF = BigDecimal.ONE;
-            baseF = BigDecimal.ONE.divide(new BigDecimal(f.get(0).toString()), 8, RoundingMode.HALF_UP);
-        } else {
-            List<?> r = em.createNativeQuery("SELECT factor FROM md.uom_conversion WHERE from_uom_id = :f AND to_uom_id = :t")
-                .setParameter("f", baseUom).setParameter("t", uomId).getResultList();
-            if (!r.isEmpty()) {
-                BigDecimal rev = new BigDecimal(r.get(0).toString());
-                if (rev.compareTo(zero) > 0) {
-                    lineF = rev;
+        for (ConversionLine line : lines) {
+            BigDecimal q = line.qty == null ? BigDecimal.ZERO : line.qty;
+            BigDecimal c = line.unitCost == null ? BigDecimal.ZERO : line.unitCost;
+            results.add(new BigDecimal[]{ q, c });
+            if (line.uomId == null || line.itemId == null) continue;
+            itemIds.add(line.itemId);
+            uomIds.add(line.uomId);
+        }
+
+        Map<Long, Long> baseUomById = new HashMap<>();
+        Map<Long, Long> itemSetById = new HashMap<>();
+        if (!itemIds.isEmpty()) {
+            List<?> rows = em.createNativeQuery(
+                "SELECT id, base_uom_id, uom_set_id FROM md.item " +
+                "WHERE tenant_id = :tenant AND id IN (:ids)")
+                .setParameter("tenant", tenant())
+                .setParameter("ids", new ArrayList<>(itemIds))
+                .getResultList();
+            for (Object rowObj : rows) {
+                Object[] row = (Object[]) rowObj;
+                Long id = longValue(row[0]);
+                if (id == null) continue;
+                baseUomById.put(id, longValue(row[1]));
+                itemSetById.put(id, longValue(row[2]));
+            }
+        }
+
+        Set<ConversionPair> pairs = new LinkedHashSet<>();
+        for (ConversionLine line : lines) {
+            if (line.uomId == null || line.itemId == null) continue;
+            Long baseUom = baseUomById.get(line.itemId);
+            if (baseUom == null || baseUom.equals(line.uomId)) continue;
+            pairs.add(new ConversionPair(line.uomId, baseUom));
+            pairs.add(new ConversionPair(baseUom, line.uomId));
+            uomIds.add(baseUom);
+        }
+
+        Map<ConversionPair, BigDecimal> factors = new HashMap<>();
+        Map<Long, Map<Long, BigDecimal>> setFactors = new HashMap<>();
+        if (!pairs.isEmpty() && !uomIds.isEmpty()) {
+            List<Long> uomParams = new ArrayList<>(uomIds);
+
+            List<?> factorRows = em.createNativeQuery(
+                "SELECT from_uom_id, to_uom_id, factor FROM md.uom_conversion " +
+                "WHERE tenant_id = :tenant AND from_uom_id IN (:uoms) AND to_uom_id IN (:uoms)")
+                .setParameter("tenant", tenant())
+                .setParameter("uoms", uomParams)
+                .getResultList();
+            for (Object rowObj : factorRows) {
+                Object[] row = (Object[]) rowObj;
+                ConversionPair pair = new ConversionPair(longValue(row[0]), longValue(row[1]));
+                if (pairs.contains(pair) && row[2] != null) {
+                    factors.put(pair, new BigDecimal(row[2].toString()));
+                }
+            }
+
+            List<?> setRows = em.createNativeQuery(
+                "SELECT usd.uom_set_id, usd.uom_id, usd.conversion_factor " +
+                "FROM md.uom_set_dtl usd " +
+                "JOIN md.uom_set us ON us.id = usd.uom_set_id " +
+                "WHERE us.tenant_id = :tenant AND usd.uom_id IN (:uoms)")
+                .setParameter("tenant", tenant())
+                .setParameter("uoms", uomParams)
+                .getResultList();
+            for (Object rowObj : setRows) {
+                Object[] row = (Object[]) rowObj;
+                Long setId = longValue(row[0]);
+                Long uomId = longValue(row[1]);
+                if (setId == null || uomId == null || row[2] == null) continue;
+                setFactors.computeIfAbsent(setId, k -> new HashMap<>())
+                    .put(uomId, new BigDecimal(row[2].toString()));
+            }
+        }
+
+        for (int i = 0; i < lines.size(); i++) {
+            ConversionLine line = lines.get(i);
+            if (line.uomId == null || line.itemId == null) continue;
+            Long baseUom = baseUomById.get(line.itemId);
+            if (baseUom == null || baseUom.equals(line.uomId)) continue;
+
+            BigDecimal lineF = null;
+            BigDecimal baseF = null;
+
+            // 1) Konversi langsung di md.uom_conversion
+            BigDecimal direct = factors.get(new ConversionPair(line.uomId, baseUom));
+            if (direct != null) {
+                lineF = BigDecimal.ONE;
+                baseF = BigDecimal.ONE.divide(direct, 8, RoundingMode.HALF_UP);
+            } else {
+                BigDecimal reverse = factors.get(new ConversionPair(baseUom, line.uomId));
+                if (reverse != null && reverse.compareTo(BigDecimal.ZERO) > 0) {
+                    lineF = reverse;
                     baseF = BigDecimal.ONE;
                 }
             }
-        }
 
-        // 2) UoM Set: pakai set milik item kalau ada; kalau tidak, cari set yang memuat kedua satuan
-        if (lineF == null) {
-            List<?> sets;
-            if (itemSetId != null) {
-                sets = em.createNativeQuery(
-                    "SELECT :sid WHERE EXISTS (SELECT 1 FROM md.uom_set_dtl WHERE uom_set_id = :sid AND uom_id = :a) " +
-                    "AND EXISTS (SELECT 1 FROM md.uom_set_dtl WHERE uom_set_id = :sid AND uom_id = :b)")
-                    .setParameter("sid", itemSetId).setParameter("a", uomId).setParameter("b", baseUom).getResultList();
-            } else {
-                sets = em.createNativeQuery(
-                    "SELECT usd.uom_set_id FROM md.uom_set_dtl usd " +
-                    "WHERE usd.uom_id IN (:a, :b) " +
-                    "GROUP BY usd.uom_set_id HAVING COUNT(DISTINCT usd.uom_id) = 2")
-                    .setParameter("a", uomId).setParameter("b", baseUom).getResultList();
-            }
-            if (!sets.isEmpty()) {
-                Object sId = sets.get(0);
-                List<?> lf = em.createNativeQuery(
-                    "SELECT conversion_factor FROM md.uom_set_dtl WHERE uom_set_id = :s AND uom_id = :u")
-                    .setParameter("s", sId).setParameter("u", uomId).getResultList();
-                List<?> bf = em.createNativeQuery(
-                    "SELECT conversion_factor FROM md.uom_set_dtl WHERE uom_set_id = :s AND uom_id = :u")
-                    .setParameter("s", sId).setParameter("u", baseUom).getResultList();
-                if (!lf.isEmpty() && !bf.isEmpty()) {
-                    lineF = new BigDecimal(lf.get(0).toString());
-                    baseF = new BigDecimal(bf.get(0).toString());
+            // 2) UoM Set: pakai set milik item kalau ada; kalau tidak, cari set yang memuat kedua satuan
+            if (lineF == null) {
+                Map<Long, BigDecimal> chosen = null;
+                Map<Long, BigDecimal> ownSet = setFactors.get(itemSetById.get(line.itemId));
+                if (ownSet != null && ownSet.containsKey(line.uomId) && ownSet.containsKey(baseUom)) {
+                    chosen = ownSet;
+                }
+                if (chosen == null) {
+                    for (Long setId : new TreeSet<>(setFactors.keySet())) {
+                        Map<Long, BigDecimal> candidate = setFactors.get(setId);
+                        if (candidate.containsKey(line.uomId) && candidate.containsKey(baseUom)) {
+                            chosen = candidate;
+                            break;
+                        }
+                    }
+                }
+                if (chosen != null) {
+                    lineF = chosen.get(line.uomId);
+                    baseF = chosen.get(baseUom);
                 }
             }
+
+            if (lineF == null || baseF == null
+                    || lineF.compareTo(BigDecimal.ZERO) == 0 || baseF.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+
+            // 1 lineUom = lineF satuan-set; 1 baseUom = baseF satuan-set
+            // qtyBase = qty * lineF / baseF; costBase = cost * lineF / baseF
+            BigDecimal ratio = lineF.divide(baseF, 8, RoundingMode.HALF_UP);
+            BigDecimal[] current = results.get(i);
+            results.set(i, new BigDecimal[]{
+                current[0].multiply(ratio).setScale(4, RoundingMode.HALF_UP),
+                current[1].multiply(ratio)
+            });
         }
 
-        if (lineF == null || baseF == null || lineF.compareTo(zero) == 0 || baseF.compareTo(zero) == 0)
-            return new BigDecimal[]{ q, c };
+        return results;
+    }
 
-        // 1 lineUom = lineF satuan-set; 1 baseUom = baseF satuan-set
-        // qtyBase = qty * lineF / baseF;  costBase = cost * lineF / baseF
-        BigDecimal ratio = lineF.divide(baseF, 8, RoundingMode.HALF_UP);
-        return new BigDecimal[]{ q.multiply(ratio).setScale(4, RoundingMode.HALF_UP), c.multiply(ratio) };
+    private static Long longValue(Object value) {
+        return value == null ? null : ((Number) value).longValue();
     }
 
     @Transactional
