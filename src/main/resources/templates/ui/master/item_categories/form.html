@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div th:if="${error}" class="error-msg" th:text="${error}"></div>
+            <article>
+                <h2 th:text="${pageTitle}">Item Category</h2>
+                <form data-ui-mutate th:action="${isNew} ? @{/ui/master/item-categories} : @{'/ui/master/item-categories/' + ${category.id}}" method="post">
+                    <label>Kode
+                        <input type="text" name="code" th:value="${category.code}" data-ui-mutate
+                               required maxlength="30" pattern="[A-Za-z0-9_-]+"
+                               th:readonly="${!isNew}">
+                    </label>
+                    <label>Nama
+                        <input type="text" name="name" th:value="${category.name}" data-ui-mutate
+                               required maxlength="200">
+                    </label>
+                    <label>Parent
+                        <select name="parentId" data-ui-mutate>
+                            <option value="">-- Tanpa parent --</option>
+                            <option th:each="p : ${parents}" th:value="${p.id}"
+                                    th:text="${p.code + ' — ' + p.name}"
+                                    th:selected="${category.parentId != null and category.parentId == p.id}"></option>
+                        </select>
+                    </label>
+                    <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+                        <button data-ui-mutate type="submit" th:text="${isNew} ? 'Simpan' : 'Update'">Simpan</button>
+                        <a th:href="@{/ui/master/item-categories}" role="button" class="secondary">Batal</a>
+                    </div>
+                </form>
+            </article>
+        </section>
+    </main>
+</div>
+</body>
+</html>

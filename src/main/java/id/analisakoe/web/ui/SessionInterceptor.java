@@ -45,6 +45,7 @@ public class SessionInterceptor implements HandlerInterceptor {
         WRITE_PERMISSIONS.put("/ui/suppliers", "md.supplier.write");
         WRITE_PERMISSIONS.put("/ui/items", "md.item.write");
         WRITE_PERMISSIONS.put("/ui/master/item-price", "md.item.write");
+        WRITE_PERMISSIONS.put("/ui/master/item-categories", "md.item.write");
         WRITE_PERMISSIONS.put("/ui/coa", "fin.coa.write");
         WRITE_PERMISSIONS.put("/ui/exchange-rates", "md.xrate.write");
         WRITE_PERMISSIONS.put("/ui/users", "core.user.write");

@@ -12,6 +12,8 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     Optional<Item> findByIdAndTenantIdAndDeletedAtIsNull(Long id, Long tenantId);
     boolean existsByTenantIdAndCompanyIdAndCode(Long tenantId, Long companyId, String code);
 
+    boolean existsByTenantIdAndCategoryId(Long tenantId, Long categoryId);
+
     Page<Item> findByTenantIdAndCompanyIdAndDeletedAtIsNull(
             Long tenantId, Long companyId, Pageable pageable);
 

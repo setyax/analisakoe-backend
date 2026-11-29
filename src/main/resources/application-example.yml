@@ -33,6 +33,10 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+  data:
+    web:
+      pageable:
+        max-page-size: 100
   flyway:
     enabled: false
     baseline-on-migrate: true
