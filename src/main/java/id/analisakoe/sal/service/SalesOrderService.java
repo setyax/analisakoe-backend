@@ -1,6 +1,7 @@
 package id.analisakoe.sal.service;
 
 import id.analisakoe.context.ContextService;
+import id.analisakoe.pur.service.PriceDeterminationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Autowired;
 import id.analisakoe.core.service.NumberRangeService;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -30,6 +30,10 @@ public class SalesOrderService {
 
     @Autowired
     private NumberRangeService numberRangeService;
+
+    @Autowired
+    private PriceDeterminationService priceDetermination;
+
     private final SalesOrderRepository repo;
     private final InvStockBalanceRepository balanceRepo;
     private final InvTransactionRepository trxRepo;
@@ -87,24 +91,13 @@ public class SalesOrderService {
             BigDecimal price = l.price() == null ? BigDecimal.ZERO : l.price();
             d.setPrice(price);
             
-            BigDecimal subtotal = l.qty().multiply(price);
-            BigDecimal dpp = BigDecimal.ZERO;
-            BigDecimal tax = BigDecimal.ZERO;
-            BigDecimal lineTotal = subtotal;
+            BigDecimal qty = l.qty() == null ? BigDecimal.ZERO : l.qty();
+            var calc = priceDetermination.calculateSales(qty.multiply(price), null, taxType);
+            BigDecimal dpp = calc.dpp();
+            BigDecimal tax = calc.taxAmount();
+            BigDecimal lineTotal = calc.lineTotal();
 
-            if ("EXCLUDE".equals(taxType)) {
-                dpp = subtotal;
-                tax = dpp.multiply(new BigDecimal("0.11")).setScale(2, RoundingMode.HALF_UP);
-                lineTotal = dpp.add(tax);
-            } else if ("INCLUDE".equals(taxType)) {
-                lineTotal = subtotal;
-                dpp = lineTotal.divide(new BigDecimal("1.11"), 2, RoundingMode.HALF_UP);
-                tax = lineTotal.subtract(dpp);
-            } else { // NO_TAX
-                dpp = subtotal;
-            }
-
-            d.setSubtotal(subtotal);
+            d.setSubtotal(calc.price());
             d.setDpp(dpp);
             d.setTaxAmount(tax);
             d.setLineTotal(lineTotal);

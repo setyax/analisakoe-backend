@@ -41,8 +41,8 @@
                         <label>Tax Type:</label>
                         <select name="taxType" id="taxTypeSelect" onchange="calcTotal()">
                             <option value="NO_TAX" th:selected="${isNew || order?.taxType == 'NO_TAX'}">No Tax</option>
-                            <option value="EXCLUDE" th:selected="${!isNew && order?.taxType == 'EXCLUDE'}">Exclude (PPN 11%)</option>
-                            <option value="INCLUDE" th:selected="${!isNew && order?.taxType == 'INCLUDE'}">Include (PPN 11%)</option>
+                            <option value="EXCLUDE" th:selected="${!isNew && order?.taxType == 'EXCLUDE'}">Exclude (PPN)</option>
+                            <option value="INCLUDE" th:selected="${!isNew && order?.taxType == 'INCLUDE'}">Include (PPN)</option>
                         </select>
                     </div>
 
@@ -57,7 +57,7 @@
                                 <th style="width: 120px;">Unit Price</th>
                                 <th style="width: 130px;">Subtotal</th>
                                 <th style="width: 130px;">DPP</th>
-                                <th style="width: 110px;">PPN (11%)</th>
+                                <th id="taxColumnLabel" style="width: 110px;">PPN</th>
                                 <th style="width: 130px;">Total</th>
                                 <th style="width: 40px;">X</th>
                             </tr>
@@ -111,10 +111,12 @@
                         <div class="erp-summary-box" style="float: none; margin: 0;">
                             <div class="erp-summary-row"><span>Total Subtotal:</span><input type="text" id="totalSubtotal" value="0,00" readonly></div>
                             <div class="erp-summary-row"><span>Total DPP:</span><input type="text" id="totalDpp" value="0,00" readonly></div>
-                            <div class="erp-summary-row"><span>Total PPN (11%):</span><input type="text" id="totalTax" value="0,00" readonly></div>
+                            <div class="erp-summary-row"><span id="taxSummaryLabel">Total PPN:</span><input type="text" id="totalTax" value="0,00" readonly></div>
                             <div class="erp-summary-row" style="border-top: 1px solid #ccc; padding-top: 5px; margin-top: 5px; font-weight: bold;">
                                 <span>Total Akhir:</span><input type="text" id="totalNet" value="0,00" readonly style="background:#e6f7ff; color:#005a9e;">
                             </div>
+                            <div id="taxPreviewWarning" role="status"
+                                 style="display:none; color:#b45309; font-size:12px; margin-top:6px;"></div>
                         </div>
                     </div>
 
@@ -131,6 +133,7 @@
     </main>
 </div>
 
+<script th:src="@{/js/tax-preview.js}"></script>
 <script>
     function formatInput(input) {
         let val = input.value.replace(/\./g, '').replace(',', '.');
@@ -162,6 +165,7 @@
         tr.querySelector('input[name="qty"]').value = '';
         tbody.appendChild(tr);
         updateNo();
+        calcTotal();
     }
 
     function updateNo() {
@@ -170,66 +174,97 @@
         });
     }
 
-    function calcTotal() {
-        const taxType = document.getElementById('taxTypeSelect').value;
-        let totalSubtotal = 0;
-        let totalDpp = 0;
-        let totalTax = 0;
-        let grandTotal = 0;
+    let taxPreviewSeq = 0;
 
-        document.querySelectorAll('#itemTable tbody tr').forEach(row => {
+    function moneyText(val) {
+        return (parseFloat(val) || 0).toLocaleString('id-ID', {
+            minimumFractionDigits: 2, maximumFractionDigits: 2
+        });
+    }
+
+    function safeSet(row, name, val) {
+        const el = row.querySelector(`input[name="${name}"]`);
+        if (el) el.value = moneyText(val);
+    }
+
+    function safeSetGlobal(id, val) {
+        const el = document.getElementById(id);
+        if (el) el.value = moneyText(val);
+    }
+
+    function setTaxPreviewWarning(message) {
+        const el = document.getElementById('taxPreviewWarning');
+        if (!el) return;
+        el.textContent = message || '';
+        el.style.display = message ? 'block' : 'none';
+    }
+
+    function updateTaxLabels(rate) {
+        const text = 'PPN (' + rate + '%)';
+        const column = document.getElementById('taxColumnLabel');
+        if (column) column.innerText = text;
+        const label = document.getElementById('taxSummaryLabel');
+        if (label) label.innerText = 'Total ' + text + ':';
+    }
+
+    function renderSubtotalOnly(rows) {
+        let total = 0;
+        rows.forEach(row => {
             const qtyInput = row.querySelector('input[name="qty"]');
             const priceInput = row.querySelector('input[name="price"]');
-            
             if (!qtyInput || !priceInput) return;
+            const subtotal = (parseFloat(qtyInput.value) || 0) * parseNumber(priceInput.value);
+            total += subtotal;
+            safeSet(row, 'subtotal', subtotal);
+            safeSet(row, 'dpp', 0);
+            safeSet(row, 'tax', 0);
+            safeSet(row, 'lineTotal', 0);
+        });
+        safeSetGlobal('totalSubtotal', total);
+        safeSetGlobal('totalDpp', 0);
+        safeSetGlobal('totalTax', 0);
+        safeSetGlobal('totalNet', 0);
+    }
 
-            const qty = parseFloat(qtyInput.value) || 0;
-            const price = parseNumber(priceInput.value);
-            
-            let subtotal = qty * price;
-            let dpp = 0;
-            let rowTax = 0;
-            let rowTotal = 0;
-
-            if (taxType === 'EXCLUDE') {
-                dpp = subtotal;
-                rowTax = dpp * 0.11;
-                rowTotal = dpp + rowTax;
-            } else if (taxType === 'INCLUDE') {
-                rowTotal = subtotal;
-                dpp = rowTotal / 1.11;
-                rowTax = rowTotal - dpp;
-            } else {
-                dpp = subtotal;
-                rowTax = 0;
-                rowTotal = dpp;
-            }
-
-            const safeSet = (name, val) => {
-                const el = row.querySelector(`input[name="${name}"]`);
-                if (el) el.value = val.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            };
-
-            safeSet('subtotal', subtotal);
-            safeSet('dpp', dpp);
-            safeSet('tax', rowTax);
-            safeSet('lineTotal', rowTotal);
-
-            totalSubtotal += subtotal;
-            totalDpp += dpp;
-            totalTax += rowTax;
-            grandTotal += rowTotal;
+    async function calcTotal() {
+        const taxType = document.getElementById('taxTypeSelect').value;
+        const rows = Array.from(document.querySelectorAll('#itemTable tbody tr'));
+        const amounts = rows.map(row => {
+            const qtyInput = row.querySelector('input[name="qty"]');
+            const priceInput = row.querySelector('input[name="price"]');
+            if (!qtyInput || !priceInput) return '0';
+            return ((parseFloat(qtyInput.value) || 0) * parseNumber(priceInput.value)).toString();
         });
 
-        const safeSetGlobal = (id, val) => {
-            const el = document.getElementById(id);
-            if (el) el.value = val.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        };
+        const seq = ++taxPreviewSeq;
+        if (!window.ErpTaxPreview || !window.ErpTaxPreview.preview) {
+            renderSubtotalOnly(rows);
+            setTaxPreviewWarning('Preview tidak tersedia. Nilai final dihitung server saat simpan.');
+            return;
+        }
 
-        safeSetGlobal('totalSubtotal', totalSubtotal);
-        safeSetGlobal('totalDpp', totalDpp);
-        safeSetGlobal('totalTax', totalTax);
-        safeSetGlobal('totalNet', grandTotal);
+        try {
+            const data = await window.ErpTaxPreview.preview(taxType, amounts);
+            if (seq !== taxPreviewSeq) return;
+            setTaxPreviewWarning('');
+            updateTaxLabels(data.taxRate);
+            data.lines.forEach((line, i) => {
+                const row = rows[i];
+                if (!row) return;
+                safeSet(row, 'subtotal', line.amount);
+                safeSet(row, 'dpp', line.dpp);
+                safeSet(row, 'tax', line.tax);
+                safeSet(row, 'lineTotal', line.total);
+            });
+            safeSetGlobal('totalSubtotal', data.totals.amount);
+            safeSetGlobal('totalDpp', data.totals.dpp);
+            safeSetGlobal('totalTax', data.totals.tax);
+            safeSetGlobal('totalNet', data.totals.total);
+        } catch (e) {
+            if (seq !== taxPreviewSeq) return;
+            renderSubtotalOnly(rows);
+            setTaxPreviewWarning('Preview pajak gagal. Nilai final dihitung server saat simpan.');
+        }
     }
 
     document.getElementById('soForm').addEventListener('submit', function(e) {

@@ -2,6 +2,7 @@ package id.analisakoe.web.ui;
 
 import id.analisakoe.context.ContextService;
 import id.analisakoe.core.service.NumberRangeService;
+import id.analisakoe.pur.service.PriceDeterminationService;
 
 import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.fin.service.JournalService;
@@ -30,11 +31,13 @@ public class UiSalesInvoiceController {
     @Autowired
     private NumberRangeService numberRangeService;
 
+    @Autowired
+    private PriceDeterminationService priceDetermination;
+
     // ---- Konstanta alur SO -> DO -> SI ----
     private static final String SO_STATUSES = "('CONFIRMED','DELIVERED')";
     private static final String DO_STATUSES =
         "('READY_TO_SHIP','PARTIALLY_SHIPPED','SHIPPED','DELIVERED','CLOSED','CONFIRMED')";
-    private static final BigDecimal PPN_RATE = new BigDecimal("11");   // sama dengan SO: PPN tetap 11%
 
     private final MenuService menuService;
 
@@ -287,7 +290,8 @@ public class UiSalesInvoiceController {
                     .setParameter("doId", doId)
                     .setParameter("subtotal", sumSubtotal)
                     .setParameter("dpp", sumDpp)
-                    .setParameter("ppnRate", "NO_TAX".equals(taxType) ? BigDecimal.ZERO : PPN_RATE)
+                    .setParameter("ppnRate", "NO_TAX".equals(taxType)
+                            ? BigDecimal.ZERO : PriceDeterminationService.DEFAULT_TAX_RATE)
                     .setParameter("taxAmount", sumPpn)
                     .setParameter("totalAmount", sumTotal)
                     .setParameter("taxType", taxType)
@@ -384,19 +388,10 @@ public class UiSalesInvoiceController {
         return list;
     }
 
-    /** Rumus pajak sama dengan Sales Order. Hasil: {dpp, ppn, total}. */
+    /** Satu aturan pajak dengan preview UI dan modul sales lain. Hasil: {dpp, ppn, total}. */
     private BigDecimal[] calcTax(String taxType, BigDecimal amount) {
-        BigDecimal hundred = new BigDecimal("100");
-        if ("INCLUDE".equals(taxType)) {
-            BigDecimal divisor = BigDecimal.ONE.add(PPN_RATE.divide(hundred, 6, java.math.RoundingMode.HALF_UP));
-            BigDecimal dpp = amount.divide(divisor, 2, java.math.RoundingMode.HALF_UP);
-            return new BigDecimal[]{dpp, amount.subtract(dpp), amount};
-        }
-        if ("EXCLUDE".equals(taxType)) {
-            BigDecimal ppn = amount.multiply(PPN_RATE).divide(hundred, 2, java.math.RoundingMode.HALF_UP);
-            return new BigDecimal[]{amount, ppn, amount.add(ppn)};
-        }
-        return new BigDecimal[]{amount, BigDecimal.ZERO, amount};   // NO_TAX
+        var result = priceDetermination.calculateSales(amount, null, taxType);
+        return new BigDecimal[]{result.dpp(), result.taxAmount(), result.lineTotal()};
     }
 
     private static String lineKey(Long itemId, Long uomId) {

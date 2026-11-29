@@ -27,6 +27,9 @@ public class PriceDeterminationService {
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
+    /** Tarif default yang dipakai bila tidak ada condition TAX dari master. */
+    public static final BigDecimal DEFAULT_TAX_RATE = new BigDecimal("11");
+
     private final EntityManager em;
 
     public PriceDeterminationService(EntityManager em) {
@@ -165,24 +168,47 @@ public class PriceDeterminationService {
                 applied);
     }
 
+    /**
+     * Hitung DPP/PPN per baris dari jumlah bruto (subtotal) dan tarif persen.
+     *
+     * <p>Ini satu-satunya aturan pembulatan yang dipakai preview UI maupun submit:
+     * nominal dibulatkan 2 desimal HALF_UP lebih dulu, lalu pajak dihitung dari
+     * DPP (EXCLUDE) atau dipisahkan dari total (INCLUDE). Tarif {@code null}
+     * berarti pakai {@link #DEFAULT_TAX_RATE} untuk EXCLUDE/INCLUDE, dan 0 untuk NO_TAX.</p>
+     */
+    public LineResult calculateSales(BigDecimal amount, BigDecimal taxRate, String taxType) {
+        BigDecimal gross = amount == null
+                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                : amount.setScale(2, RoundingMode.HALF_UP);
+        String mode = taxType == null || taxType.isBlank() ? "NO_TAX" : taxType.trim().toUpperCase();
+
+        BigDecimal rate;
+        if ("NO_TAX".equals(mode) && taxRate == null) {
+            rate = BigDecimal.ZERO;
+        } else {
+            rate = taxRate == null ? DEFAULT_TAX_RATE : taxRate;
+        }
+        if (rate.signum() <= 0) {
+            return new LineResult(gross, gross, BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP), gross);
+        }
+
+        if ("INCLUDE".equals(mode)) {
+            BigDecimal divisor = HUNDRED.add(rate);
+            BigDecimal dpp = gross.multiply(HUNDRED).divide(divisor, 2, RoundingMode.HALF_UP);
+            BigDecimal tax = gross.subtract(dpp);
+            return new LineResult(gross, dpp, tax, gross);
+        }
+
+        BigDecimal dpp = gross;
+        BigDecimal tax = dpp.multiply(rate).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+        return new LineResult(gross, dpp, tax, dpp.add(tax));
+    }
+
     /** Hitung dpp/pajak per baris. Jika tidak ada condition TAX, pakai taxType lama. */
     public LineResult calculate(Determination d, BigDecimal qty, String taxType) {
         BigDecimal safeQty = qty == null ? BigDecimal.ZERO : qty;
-        BigDecimal dpp = d.price().multiply(safeQty).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal tax = BigDecimal.ZERO;
-
-        if (d.taxRate() != null) {
-            tax = dpp.multiply(d.taxRate()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-        } else if ("EXCLUDE".equals(taxType)) {
-            tax = dpp.multiply(new BigDecimal("0.11")).setScale(2, RoundingMode.HALF_UP);
-        } else if ("INCLUDE".equals(taxType)) {
-            tax = dpp.multiply(new BigDecimal("11"))
-                    .divide(new BigDecimal("111"), 2, RoundingMode.HALF_UP);
-        }
-
-        BigDecimal lineTotal = "INCLUDE".equals(taxType) && d.taxRate() == null
-                ? dpp : dpp.add(tax);
-        return new LineResult(d.price(), dpp, tax, lineTotal);
+        LineResult calculated = calculateSales(d.price().multiply(safeQty), d.taxRate(), taxType);
+        return new LineResult(d.price(), calculated.dpp(), calculated.taxAmount(), calculated.lineTotal());
     }
 
     /** Simpan condition yang benar-benar dipakai (SAP condition tab pada baris PO). */

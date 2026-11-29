@@ -49,8 +49,8 @@ class PriceDeterminationPpnCalculationTest {
                         "1000.00", "110.00", "1110.00"),
                 new Case("taxRate11_exclude_conditionWins", bd("1000"), bd("1"), bd("11"), "EXCLUDE",
                         "1000.00", "110.00", "1110.00"),
-                new Case("taxRate11_include_conditionWinsAndStillAdds", bd("1000"), bd("1"), bd("11"), "INCLUDE",
-                        "1000.00", "110.00", "1110.00"),
+                new Case("taxRate11_include_separatesTaxFromGross", bd("1000"), bd("1"), bd("11"), "INCLUDE",
+                        "900.90", "99.10", "1000.00"),
                 new Case("taxRate11_qty2_scalesDppAndTax", bd("1000"), bd("2"), bd("11"), "NO_TAX",
                         "2000.00", "220.00", "2220.00"),
                 new Case("taxRate11_decimalPrice_roundsHalfUp", bd("1234.56"), bd("3"), bd("11"), "NO_TAX",
@@ -61,8 +61,8 @@ class PriceDeterminationPpnCalculationTest {
                         "1000.00", "0.00", "1000.00"),
                 new Case("taxRate11_5_appliesDecimalRate", bd("1000"), bd("1"), bd("11.5"), "NO_TAX",
                         "1000.00", "115.00", "1115.00"),
-                new Case("taxRate12_include_stillAdditive", bd("1000"), bd("1"), bd("12"), "INCLUDE",
-                        "1000.00", "120.00", "1120.00"),
+                new Case("taxRate12_include_separatesTaxFromGross", bd("1000"), bd("1"), bd("12"), "INCLUDE",
+                        "892.86", "107.14", "1000.00"),
 
                 // Fallback legacy bila tidak ada condition TAX.
                 new Case("legacyNoTax_zeroTax", bd("1000"), bd("1"), null, "NO_TAX",
@@ -70,13 +70,13 @@ class PriceDeterminationPpnCalculationTest {
                 new Case("legacyExclude_uses0_11", bd("1000"), bd("1"), null, "EXCLUDE",
                         "1000.00", "110.00", "1110.00"),
                 new Case("legacyInclude_uses11Over111", bd("1000"), bd("1"), null, "INCLUDE",
-                        "1000.00", "99.10", "1000.00"),
+                        "900.90", "99.10", "1000.00"),
                 new Case("legacyInclude_exact1110_noDoubleCount", bd("1110"), bd("1"), null, "INCLUDE",
-                        "1110.00", "110.00", "1110.00"),
+                        "1000.00", "110.00", "1110.00"),
                 new Case("legacyExclude_roundsHalfUp", bd("333.33"), bd("1"), null, "EXCLUDE",
                         "333.33", "36.67", "370.00"),
                 new Case("legacyInclude_roundsHalfUp", bd("100.01"), bd("1"), null, "INCLUDE",
-                        "100.01", "9.91", "100.01"),
+                        "90.10", "9.91", "100.01"),
 
                 // Price 4 desimal: DPP dibulatkan dulu, baru PPN.
                 new Case("conditionRate_fourDecimalPrice_roundsDppThenTax", bd("100.1234"), bd("10"), bd("11"), "NO_TAX",

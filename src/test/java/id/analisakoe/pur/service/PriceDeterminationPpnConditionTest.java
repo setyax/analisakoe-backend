@@ -44,9 +44,9 @@ class PriceDeterminationPpnConditionTest {
         assertRate("11", det.taxRate());
         assertConditionAmount("PPN", "110.0000", det);
         var result = service().calculate(det, BigDecimal.ONE, "INCLUDE");
-        assertRp("1000.00", result.dpp(), "dpp");
-        assertRp("110.00", result.taxAmount(), "taxAmount");
-        assertRp("1110.00", result.lineTotal(), "lineTotal");
+        assertRp("900.90", result.dpp(), "dpp");
+        assertRp("99.10", result.taxAmount(), "taxAmount");
+        assertRp("1000.00", result.lineTotal(), "lineTotal");
     }
 
     @Test

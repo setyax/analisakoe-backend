@@ -6,6 +6,7 @@ import id.analisakoe.web.ui.SessionUser;
 
 import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.core.service.NumberRangeService;
+import id.analisakoe.pur.service.PriceDeterminationService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +36,9 @@ public class UiSalesQuotationController {
 
     @Autowired
     private NumberRangeService numberRangeService;
+
+    @Autowired
+    private PriceDeterminationService priceDetermination;
 
     private final MenuService menuService;
 
@@ -234,22 +237,10 @@ public class UiSalesQuotationController {
                 String priceStr = prices.get(i) != null ? prices.get(i).replaceAll("[^0-9]", "") : "";
                 if (!priceStr.isEmpty()) price = new BigDecimal(priceStr);
 
-                BigDecimal subtotal = qty.multiply(price);
-                BigDecimal ppn = BigDecimal.ZERO;
-                BigDecimal total = subtotal;
-
-                                if ("EXCLUDE".equals(taxType)) {
-                    // DPP = subtotal, PPN = 11% × DPP, Total = DPP + PPN
-                    ppn = subtotal.multiply(new BigDecimal("0.11"))
-                                 .setScale(2, RoundingMode.HALF_UP);
-                    total = subtotal.add(ppn);
-                } else if ("INCLUDE".equals(taxType)) {
-                    // DPP = subtotal ÷ 1.11, PPN = subtotal - DPP (= subtotal × 11/111)
-                    // Kalikan dulu, bagi belakangan, baru dibulatkan
-                    ppn = subtotal.multiply(new BigDecimal("11"))
-                                 .divide(new BigDecimal("111"), 2, RoundingMode.HALF_UP);
-                    total = subtotal;  // Total tetap = subtotal (harga include)
-                }
+                var calc = priceDetermination.calculateSales(qty.multiply(price), null, taxType);
+                BigDecimal subtotal = calc.price();
+                BigDecimal ppn = calc.taxAmount();
+                BigDecimal total = calc.lineTotal();
 
                 grandTotal = grandTotal.add(total);
                 totalTax = totalTax.add(ppn);

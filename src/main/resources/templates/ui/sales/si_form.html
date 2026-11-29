@@ -145,6 +145,8 @@
                         <div class="row"><span>Total DPP</span><span id="totalDpp">Rp 0,00</span></div>
                         <div class="row"><span>Total PPN</span><span id="totalPpn">Rp 0,00</span></div>
                         <div class="row grand"><span>TOTAL TAGIHAN</span><span id="grandTotal">Rp 0,00</span></div>
+                        <div id="taxPreviewWarning" role="status"
+                             style="display:none; color:#b45309; font-size:12px; margin-top:8px;"></div>
                     </div>
 
                     <!-- ===== Aksi ===== -->
@@ -159,12 +161,13 @@
     </main>
 </div>
 
+<script th:src="@{/js/tax-preview.js}"></script>
 <script>
     const DO_DETAIL_URL = '/api/ui/sales/invoices/api/do-details/';
-    const DEFAULT_PPN_RATE = 11;   // SO tidak punya kolom tarif, PPN tetap 11%
 
-    // Pajak mengikuti SO dari DO yang dipilih
-    let currentTax = { type: 'NONE', rate: 0, found: false };
+    // Pajak mengikuti SO dari DO yang dipilih. rate null = tarif ditentukan server.
+    let currentTax = { type: 'NONE', rate: null, found: false };
+    let siPreviewSeq = 0;
 
     // ---------- Helper ----------
     function formatRibuan(num) {
@@ -241,22 +244,22 @@
         const type = normalizeTaxType(rawType);
         let rate = parseFloat(rawRate) || 0;
         if (rate > 0 && rate < 1) rate = rate * 100;   // 0.11 menjadi 11
-        if (rate === 0) rate = DEFAULT_PPN_RATE;       // SO: Exclude/Include selalu PPN 11%
-        if (type === 'NONE') rate = 0;
+        if (type === 'NONE' || rate <= 0) rate = null; // tarif diambil dari server
         currentTax = { type, rate, found };
 
         const hasDo = !!document.getElementById('doSelect').value;
         let label = '-';
         if (hasDo) {
-            if (!found) label = 'Data pajak SO tidak terbaca (cek backend)';
-            else if (type === 'EXCLUDE') label = `Exclude (PPN ${rate}%)`;
-            else if (type === 'INCLUDE') label = `Include (PPN ${rate}%)`;
+            if (!found && type === 'NONE') label = 'Non PPN';
+            else if (!found) label = 'Tarif PPN akan ditentukan server';
+            else if (type === 'EXCLUDE') label = rate ? `Exclude (PPN ${rate}%)` : 'Exclude (PPN)';
+            else if (type === 'INCLUDE') label = rate ? `Include (PPN ${rate}%)` : 'Include (PPN)';
             else label = 'Non PPN';
         }
         document.getElementById('taxTypeLabel').value = label;
-        document.getElementById('taxType').value = type;
-        document.getElementById('taxRate').value = rate;
-        document.getElementById('thPpn').innerText = rate > 0 ? `PPN (${rate}%)` : 'PPN';
+        document.getElementById('taxType').value = type === 'NONE' ? 'NO_TAX' : type;
+        document.getElementById('taxRate').value = rate === null ? '' : rate;
+        document.getElementById('thPpn').innerText = rate ? `PPN (${rate}%)` : 'PPN';
     }
 
     function applyTaxFromSelectedDo() {
@@ -321,7 +324,7 @@
             tbody.innerHTML = '';
             data.forEach((item, idx) => tbody.appendChild(buildItemRow(item, idx)));
 
-            updateGrandTotal();
+            await recalculateAll();
             btnSubmit.disabled = false;
         } catch (e) {
             console.error('[SI] Fatal:', e);
@@ -368,43 +371,100 @@
         return tr;
     }
 
-    // ---------- 4. Hitung subtotal, DPP, PPN, total (rumus sama dengan SO) ----------
-    function calcTax(subtotal) {
-        const r = currentTax.rate / 100;
+    // ---------- 4. Preview pajak dari server; angka final dihitung saat submit ----------
+    function setTaxPreviewWarning(message) {
+        const el = document.getElementById('taxPreviewWarning');
+        if (!el) return;
+        el.textContent = message || '';
+        el.style.display = message ? 'block' : 'none';
+    }
 
-        if (currentTax.type === 'INCLUDE') {
-            const total = round2(subtotal);
-            const dpp = round2(subtotal / (1 + r));
-            return { dpp, ppn: round2(total - dpp), total };
+    function applyTaxRateLabel(rate) {
+        const r = parseFloat(rate) || 0;
+        document.getElementById('taxRate').value = r ? r : '';
+        document.getElementById('thPpn').innerText = r ? `PPN (${r}%)` : 'PPN';
+        const typeLabel = document.getElementById('taxTypeLabel');
+        if (typeLabel && typeLabel.value.includes('PPN') && r) {
+            typeLabel.value = typeLabel.value.replace(/PPN[^)]*\)?/, `PPN ${r}%)`);
         }
-        if (currentTax.type === 'EXCLUDE') {
-            const dpp = round2(subtotal);
-            const ppn = round2(dpp * r);
-            return { dpp, ppn, total: round2(dpp + ppn) };
+    }
+
+    function renderSubtotalOnly(rows) {
+        rows.forEach((tr) => {
+            const qty = parseFloat(tr.querySelector('input[name="qtys"]')?.value) || 0;
+            const subtotal = round2(qty * (parseFloat(tr.dataset.price) || 0));
+            tr.dataset.subtotal = subtotal;
+            tr.dataset.dpp = 0;
+            tr.dataset.ppn = 0;
+            tr.dataset.total = 0;
+            tr.querySelector('.subtotal-val').innerText = formatMoney(subtotal);
+            tr.querySelector('.dpp-val').innerText = formatMoney(0);
+            tr.querySelector('.ppn-val').innerText = formatMoney(0);
+            tr.querySelector('.line-total').innerText = formatMoney(0);
+        });
+    }
+
+    async function recalculateAll() {
+        const rows = Array.from(document.querySelectorAll('#itemBody tr[data-price]'));
+        if (!rows.length) {
+            updateGrandTotal();
+            return;
         }
-        const dpp = round2(subtotal);
-        return { dpp, ppn: 0, total: dpp };
+
+        const amounts = rows.map((tr) => {
+            const qty = parseFloat(tr.querySelector('input[name="qtys"]')?.value) || 0;
+            return round2(qty * (parseFloat(tr.dataset.price) || 0)).toString();
+        });
+        const taxType = currentTax.type === 'NONE' ? 'NO_TAX' : currentTax.type;
+        const seq = ++siPreviewSeq;
+
+        if (!window.ErpTaxPreview || !window.ErpTaxPreview.preview) {
+            renderSubtotalOnly(rows);
+            setTaxPreviewWarning('Preview tidak tersedia. Nilai final dihitung server saat simpan.');
+            updateGrandTotal();
+            return;
+        }
+
+        try {
+            const data = await window.ErpTaxPreview.preview(taxType, amounts, currentTax.rate);
+            if (seq !== siPreviewSeq) return;
+            setTaxPreviewWarning('');
+            applyTaxRateLabel(data.taxRate);
+            data.lines.forEach((line, i) => {
+                const tr = rows[i];
+                if (!tr) return;
+                tr.dataset.subtotal = line.amount;
+                tr.dataset.dpp = line.dpp;
+                tr.dataset.ppn = line.tax;
+                tr.dataset.total = line.total;
+                tr.querySelector('.subtotal-val').innerText = formatMoney(line.amount);
+                tr.querySelector('.dpp-val').innerText = formatMoney(line.dpp);
+                tr.querySelector('.ppn-val').innerText = formatMoney(line.tax);
+                tr.querySelector('.line-total').innerText = formatMoney(line.total);
+            });
+        } catch (e) {
+            if (seq !== siPreviewSeq) return;
+            renderSubtotalOnly(rows);
+            setTaxPreviewWarning('Preview pajak gagal. Nilai final dihitung server saat simpan.');
+        }
+        updateGrandTotal();
     }
 
     function calcRow(input) {
-        calcRowFor(input.closest('tr'));
-        updateGrandTotal();
+        recalculateAll();
     }
 
     function calcRowFor(tr) {
         const qty = parseFloat(tr.querySelector('input[name="qtys"]').value) || 0;
         const subtotal = round2(qty * (parseFloat(tr.dataset.price) || 0));
-        const t = calcTax(subtotal);
-
         tr.dataset.subtotal = subtotal;
-        tr.dataset.dpp = t.dpp;
-        tr.dataset.ppn = t.ppn;
-        tr.dataset.total = t.total;
-
+        tr.dataset.dpp = 0;
+        tr.dataset.ppn = 0;
+        tr.dataset.total = 0;
         tr.querySelector('.subtotal-val').innerText = formatMoney(subtotal);
-        tr.querySelector('.dpp-val').innerText = formatMoney(t.dpp);
-        tr.querySelector('.ppn-val').innerText = formatMoney(t.ppn);
-        tr.querySelector('.line-total').innerText = formatMoney(t.total);
+        tr.querySelector('.dpp-val').innerText = formatMoney(0);
+        tr.querySelector('.ppn-val').innerText = formatMoney(0);
+        tr.querySelector('.line-total').innerText = formatMoney(0);
     }
 
     function updateGrandTotal() {
