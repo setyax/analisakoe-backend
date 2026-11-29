@@ -48,6 +48,8 @@ public class SessionInterceptor implements HandlerInterceptor {
         WRITE_PERMISSIONS.put("/ui/coa", "fin.coa.write");
         WRITE_PERMISSIONS.put("/ui/exchange-rates", "md.xrate.write");
         WRITE_PERMISSIONS.put("/ui/users", "core.user.write");
+        WRITE_PERMISSIONS.put("/ui/roles", "core.role.write");
+        WRITE_PERMISSIONS.put("/ui/master/companies", "core.user.write");
         WRITE_PERMISSIONS.put("/ui", null); // login / switch-company: akses awal, tidak butuh izin tambahan
     }
 
