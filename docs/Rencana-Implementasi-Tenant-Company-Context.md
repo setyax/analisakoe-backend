@@ -416,6 +416,17 @@ Tambahkan `APP_JWT_SECRET` ke environment (docker-compose sudah punya `JWT_SECRE
 - Fallback non-company yang diminta (`warehouse 1L`, `supplier 1L`, `+ 1L`, argumen warehouse ke-2 `stockIn`/`stockOut`) sengaja tidak diubah.
 - Belum selesai: RLS/DB role, Flyway otomatis, audit trail, test automatis, dan konversi sisa query tanpa filter di luar jalur kritis di atas.
 
+### Perbaikan UI/UX prioritas P0 + P1 (29 Nov 2026)
+
+- **Fondasi bersama**: `lang="id"` dan meta description pada seluruh template; `meta ui-guard/ui-readonly/ui-canwrite`; CSS bersama baru `static/css/ui-components.css` (token warna, tabel, tombol, breadcrumb, toast, modal, sidebar drawer, scroll tabel); duplikasi `<style>` di `fragments/head.html` dipindahkan ke CSS; `theme.css` dibuat sebagai shim kompatibilitas untuk 3 halaman PO lama; konflik layout/`!important` di `app.css` dikonsolidasikan.
+- **Navigasi & keterbacaan**: breadcrumb dan `aria-current` di header/sidebar; group menu keyboard-friendly; label `for`, `aria-label`, `aria-live`, `scope` pada komponen utama; kontras teks dinaikkan (`#475569`); halaman error ramah (403/404/500) lewat `UiErrorController` + `ui/error/error.html`; judul halaman login memakai `h1`.
+- **Paginator**: hanya berjalan pada `table[data-erp-list]` dan bukan di dalam `<form>`, sehingga tabel form transaksi tidak lagi terkena paginator/filter. Penanda ditambahkan ke seluruh template `*_list.html` (kecuali `stock_balance.html` yang ditangani manual).
+- **Guard otorisasi UI**: `SessionInterceptor` mengekspos `uiReadOnly`/`uiCanWrite` ke template; tombol/form mutasi pada akun demo atau pengguna tanpa permission write dinonaktifkan/disembunyikan, sementara otorisasi server-side 403 tetap berlaku. Switch company dan logout dikecualikan (`data-ui-allow`).
+- **Feedback**: `.success-msg`/`.error-msg` otomatis tampil sebagai toast dengan `aria-live`; `erpConfirm(message, callback, title)` dipakai pada aksi PR/PO/AP payment/invoice void, batch posting, dan payroll. `alert()` diganti toast pada alur tersebut.
+- **Bug UI**: link dashboard ke `/ui/sales/orders`; `colspan` tabel stok 8→9; dropdown tahun payroll diisi dinamis dan JS validasi period diperbaiki; `required` tanpa `name` pada price input PO dihapus; UOM direct PO mengikuti item terpilih (`data-uom`).
+- **Verifikasi**: build `mvn -q -DskipTests clean package` sukses; restart JAR PID 8912; `/api/ping` 200; login demo UI 200; GET halaman demo 200; POST demo UI 403 dengan halaman ramah; login admin dan halaman Dashboard/PR/direct-PO/stock-balance/payroll 200; `theme.css` 200. Lighthouse ulang: login Accessibility/Best Practices/SEO **1.00/1.00/1.00**; halaman PR demo **0.88/1.00/1.00** (sisa: `color-contrast`, `label`, `list`, `td-has-header` pada tabel lama).
+- Commit terkait: `cf1ef70` (fondasi), `41c8e59` (guard & konfirmasi).
+
 ---
 
 ## 11. Risiko & mitigasi
