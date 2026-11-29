@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -13,7 +13,7 @@
                 <div th:if="${success}" class="success-msg" th:text="${success}" style="margin-bottom:10px;"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}" style="margin-bottom:10px;"></div>
 
-                <table class="erp-table" style="width:100%; border-collapse:collapse; margin-bottom:15px;">
+                <table data-erp-list class="erp-table" style="width:100%; border-collapse:collapse; margin-bottom:15px;">
                     <thead>
                         <tr style="background-color:#1e293b; color:white; text-align:left;">
                             <th style="padding:10px; width:30px;"></th>
@@ -85,7 +85,7 @@
         }
 
         if (!window.selectedId) { 
-            alert('Pilih PO terlebih dahulu dengan menekan tombol "Pilih" atau radio button di kiri!'); 
+            window.erpToast('Pilih PO terlebih dahulu dengan menekan tombol "Pilih" atau radio button di kiri!', 'error'); 
             return; 
         }
 
@@ -98,7 +98,7 @@
 function doAction(action) {
     var sel = document.querySelector('input[name="selRow"]:checked');
     if (!sel) {
-        alert('Pilih data terlebih dahulu dengan klik radio di kolom kiri!');
+        window.erpToast('Pilih data terlebih dahulu dengan klik radio di kolom kiri!', 'error');
         return;
     }
     var id = sel.value;
@@ -112,39 +112,42 @@ function doAction(action) {
     }
     if (action === 'change') {
         if (status !== 'DRAFT') {
-            alert('Hanya PO DRAFT yang bisa diedit. Status: ' + status + '. Gunakan View.');
+            window.erpToast('Hanya PO DRAFT yang bisa diedit. Status: ' + status + '. Gunakan View.', 'error');
             return;
         }
         window.location.href = baseUrl + '/edit';
         return;
     }
     if (action === 'confirm' && status !== 'DRAFT') {
-        alert('Hanya PO DRAFT yang bisa di-confirm. Status: ' + status);
+        window.erpToast('Hanya PO DRAFT yang bisa di-confirm. Status: ' + status, 'error');
         return;
     }
     if (action === 'unconfirm' && status !== 'CONFIRMED' && status !== 'RECEIVED') {
-        alert('Hanya PO CONFIRMED/RECEIVED yang bisa di-unconfirm. Status: ' + status);
+        window.erpToast('Hanya PO CONFIRMED/RECEIVED yang bisa di-unconfirm. Status: ' + status, 'error');
         return;
     }
     if (action === 'void' && status === 'VOID') {
-        alert('PO sudah VOID.');
+        window.erpToast('PO sudah VOID.', 'error');
         return;
     }
     if (action === 'delete' && status !== 'DRAFT') {
-        alert('Hanya PO DRAFT yang bisa dihapus. Status: ' + status);
+        window.erpToast('Hanya PO DRAFT yang bisa dihapus. Status: ' + status, 'error');
         return;
     }
 
-    if (action === 'delete') { if (!confirm('Hapus PO ini?')) return; }
-    else if (action === 'confirm') { if (!confirm('Confirm PO ini?')) return; }
-    else if (action === 'unconfirm') { if (!confirm('Unconfirm PO ini?')) return; }
-    else if (action === 'void') { if (!confirm('Void PO ini?')) return; }
-
-    var f = document.createElement('form');
-    f.method = 'POST';
-    f.action = baseUrl + '/' + action;
-    document.body.appendChild(f);
-    f.submit();
+    var submit = function(){
+        var f = document.createElement('form');
+        f.method = 'POST';
+        f.action = baseUrl + '/' + action;
+        document.body.appendChild(f);
+        f.submit();
+    };
+    var labels = {
+        delete: 'Hapus PO ini?', confirm: 'Confirm PO ini?',
+        unconfirm: 'Unconfirm PO ini?', void: 'Void PO ini?'
+    };
+    if (labels[action]) { window.erpConfirm(labels[action], submit); }
+    else { submit(); }
 }
 </script>
 </body>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -16,11 +16,11 @@
 
                                 <!-- FORM PROSES PAYROLL -->
                 <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:15px; border-radius:6px; margin-bottom:20px;">
-                    <form th:action="@{/ui/hr/payroll/process}" method="post" style="display:flex; gap:10px; align-items:center; margin:0;" onsubmit="return confirm('Proses perhitungan payroll untuk periode ini?');">
-                        <label style="font-weight:bold;">Hitung Payroll Periode:</label>
+                    <form data-ui-mutate id="payrollProcessForm" th:action="@{/ui/hr/payroll/process}" method="post" style="display:flex; gap:10px; align-items:center; margin:0;" onsubmit="return confirmPayrollProcess(event)">
+                        <label for="inputMonth" style="font-weight:bold;">Hitung Payroll Periode:</label>
                         
                         <!-- Dropdown Bulan (name="month") -->
-                        <select name="month" required style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
+                        <select id="inputMonth" name="month" aria-label="Bulan payroll" required style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
                             <option value="">-- Bulan --</option>
                             <option value="01">Januari</option>
                             <option value="02">Februari</option>
@@ -36,19 +36,12 @@
                             <option value="12">Desember</option>
                         </select>
 
-                        <!-- Dropdown Tahun (name="year") -->
-                        <select name="year" required style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
+                        <!-- Dropdown Tahun (diisi otomatis oleh script bawah) -->
+                        <select id="inputYear" name="year" aria-label="Tahun payroll" required style="padding:8px; border:1px solid #cbd5e1; border-radius:4px;">
                             <option value="">-- Tahun --</option>
-                            <option value="2024">2024</option>
-                            <option value="2025">2025</option>
-                            <option value="2026" selected>2026</option>
-                            <option value="2027">2027</option>
-                            <option value="2028">2028</option>
-                            <option value="2029">2029</option>
-                            <option value="2030">2030</option>
                         </select>
 
-                        <button type="submit" class="erp-btn erp-btn-primary" style="background:#3b82f6; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="background:#3b82f6; color:white; padding:9px 15px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">
                             ⚙️ Proses Payroll
                         </button>
                     </form>
@@ -72,18 +65,18 @@
                         </div>
                         
                         <!-- Tombol Post Jurnal (Hanya muncul jika DRAFT) -->
-                        <form th:action="@{/ui/hr/payroll/{id}/post(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Posting jurnal payroll ini?');">
-                            <button type="submit" th:if="${run.status == 'DRAFT'}" style="background:#10b981; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
+                        <form data-ui-mutate th:action="@{/ui/hr/payroll/{id}/post(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Posting jurnal payroll ini?');">
+                            <button data-ui-mutate type="submit" th:if="${run.status == 'DRAFT'}" style="background:#10b981; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
                                 📤 Post ke Jurnal
                             </button>
                         </form>
-                        <form th:action="@{/ui/hr/payroll/{id}/unpost(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Unpost payroll ini? Jurnal PAYROLL akan dihapus dan payroll kembali ke DRAFT.');">
-                            <button type="submit" th:if="${run.status == 'POSTED'}" style="background:#64748b; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
+                        <form data-ui-mutate th:action="@{/ui/hr/payroll/{id}/unpost(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Unpost payroll ini? Jurnal PAYROLL akan dihapus dan payroll kembali ke DRAFT.');">
+                            <button data-ui-mutate type="submit" th:if="${run.status == 'POSTED'}" style="background:#64748b; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
                                 ⏪ Unpost
                             </button>
                         </form>
-                        <form th:action="@{/ui/hr/payroll/{id}/delete(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Hapus payroll run ini beserta rinciannya?');">
-                            <button type="submit" th:if="${run.status == 'DRAFT'}" style="background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
+                        <form data-ui-mutate th:action="@{/ui/hr/payroll/{id}/delete(id=${run.id})}" method="post" style="margin:0;" onsubmit="return confirm('Hapus payroll run ini beserta rinciannya?');">
+                            <button data-ui-mutate type="submit" th:if="${run.status == 'DRAFT'}" style="background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;">
                                 🗑 Hapus
                             </button>
                         </form>
@@ -97,7 +90,7 @@
                     </div>
 
                     <!-- Tabel Detail Karyawan -->
-                    <table class="erp-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">
                                                 <thead>
                             <tr style="background-color:#f1f5f9; color:#334155; text-align:left;">
                                 <!-- GANTI HEADER ID MENJADI NIK & NAMA -->
@@ -144,6 +137,21 @@
     </main>
 </div>
 <script>
+    function confirmPayrollProcess(event) {
+        event.preventDefault();
+        var form = document.getElementById('payrollProcessForm');
+        var month = document.getElementById('inputMonth').value;
+        var year = document.getElementById('inputYear').value;
+        if (!month || !year) {
+            window.erpToast('Silakan pilih Bulan dan Tahun terlebih dahulu!', 'error');
+            return false;
+        }
+        window.erpConfirm('Proses perhitungan payroll untuk periode ' + year + '-' + month + '?', function(){
+            form.submit();
+        });
+        return false;
+    }
+
     // Isi dropdown tahun otomatis (dari tahun sekarang mundur 5 tahun dan maju 2 tahun)
     document.addEventListener('DOMContentLoaded', function() {
         var yearSelect = document.getElementById('inputYear');
@@ -158,28 +166,6 @@
             }
         }
     });
-
-    // Gabungkan Bulan & Tahun jadi format YYYY-MM sebelum submit
-    function combinePeriod(event) {
-        var month = document.getElementById('inputMonth').value;
-        var year = document.getElementById('inputYear').value;
-        
-        if (!month || !year) {
-            alert('Silakan pilih Bulan dan Tahun terlebih dahulu!');
-            event.preventDefault();
-            return false;
-        }
-        
-        // Hasilnya pasti: 2026-11
-        document.getElementById('periodHidden').value = year + '-' + month;
-        
-        if (!confirm('Proses perhitungan payroll untuk periode ' + year + '-' + month + '?')) {
-            event.preventDefault();
-            return false;
-        }
-        
-        return true;
-    }
 </script>
 </body>
 </html>

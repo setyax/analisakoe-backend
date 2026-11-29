@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -83,7 +83,7 @@
     function doAction(action) {
         const selected = document.querySelector('input[name="selRow"]:checked');
         if (!selected) { 
-            alert('Pilih data terlebih dahulu dengan menekan bulatan di kolom kiri!'); 
+            window.erpToast('Pilih data terlebih dahulu dengan menekan bulatan di kolom kiri!', 'error'); 
             return; 
         }
         
@@ -93,23 +93,22 @@
 
         // Validasi Status
         if (action === 'void' && status === 'VOID') { 
-            alert('Payment sudah VOID.'); 
+            window.erpToast('Payment sudah VOID.', 'error'); 
             return; 
         }
         if (action === 'delete' && status !== 'DRAFT') { 
-            alert('Hanya payment DRAFT yang bisa dihapus. Gunakan VOID untuk payment POSTED.'); 
+            window.erpToast('Hanya payment DRAFT yang bisa dihapus. Gunakan VOID untuk payment POSTED.', 'error'); 
             return; 
         }
 
         // Konfirmasi
-        if (action === 'void') { 
-            if (!confirm('Void payment ini? Invoice akan di-reverse.')) return; 
-        } else if (action === 'delete') { 
-            if (!confirm('Hapus payment ini?')) return; 
-        }
-
-        // Eksekusi
-        submitForm(baseUrl + '/' + action);
+        var labels = {
+            void: 'Void payment ini? Invoice akan di-reverse.',
+            delete: 'Hapus payment ini?'
+        };
+        var proceed = function(){ submitForm(baseUrl + '/' + action); };
+        if (labels[action]) { window.erpConfirm(labels[action], proceed); }
+        else { proceed(); }
     }
 
     function submitForm(url) {

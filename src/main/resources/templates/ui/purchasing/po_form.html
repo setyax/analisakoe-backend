@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
     <title th:text="${pageTitle}">Purchase Order</title>
@@ -481,6 +481,19 @@
             if (form) form.addEventListener('submit', validateBeforeSubmit);
         });
     </script>
+    <meta name="ui-guard" content="true">
+    <meta name="ui-readonly" th:attr="content=${uiReadOnly ?: false}" content="false">
+    <meta name="ui-canwrite" th:attr="content=${uiCanWrite ?: true}" content="true">
+    <script>
+        document.addEventListener('DOMContentLoaded', function(){
+            function m(n){ var e=document.querySelector('meta[name="'+n+'"]'); return e ? e.getAttribute('content') : null; }
+            if (m('ui-readonly') !== 'true' && m('ui-canwrite') !== 'false') return;
+            document.querySelectorAll('form[data-ui-mutate], button[type="submit"], button[data-ui-mutate]').forEach(function(el){
+                if (el.matches('button')) { el.disabled = true; el.setAttribute('aria-disabled','true'); }
+                else { el.classList.add('ui-blocked'); }
+            });
+        });
+    </script>
 </head>
 <body style="display:flex; margin:0; font-family:system-ui,sans-serif; background:#f1f5f9;">
 
@@ -554,7 +567,7 @@
         <div th:if="${isView == null or !isView}">
             <h2 style="margin-top:0;" th:text="${isNew != null and isNew} ? 'New Purchase Order' : 'Edit Purchase Order'">Form PO</h2>
 
-            <form th:action="${isNew != null and isNew} ? @{/ui/purchasing/po} : @{/ui/purchasing/po/{id}(id=${poId})}" method="post" style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+            <form data-ui-mutate th:action="${isNew != null and isNew} ? @{/ui/purchasing/po} : @{/ui/purchasing/po/{id}(id=${poId})}" method="post" style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
 
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
                     <!-- Sumber PO (khusus New) -->
@@ -645,7 +658,7 @@
                                 <input type="hidden" name="basePrice" class="base-price-input" value="">
                                 <input type="hidden" name="taxRate" class="tax-rate-input" value="">
                                 <input type="hidden" name="priceSource" class="price-source-input" th:value="${d.priceSource ?: 'PRICE_LIST'}">
-                                <input type="text" class="price-display" inputmode="decimal" th:value="${#numbers.formatDecimal(d.price, 1, 'POINT', 2, 'COMMA')}" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" required style="width:145px; padding:4px; text-align:right;">
+                                <input type="text" class="price-display" inputmode="decimal" aria-label="Harga satuan" th:value="${#numbers.formatDecimal(d.price, 1, 'POINT', 2, 'COMMA')}" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
                                 <div class="condition-info" style="font-size:11px; color:#64748b;" th:text="${d.conditionType ?: 'PB00'}"></div>
                             </td>
                             <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="'Rp ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 0, 'POINT')}">-</td>
@@ -667,7 +680,7 @@
 
                 <div style="display:flex; justify-content:flex-end; gap:16px; border-top:1px solid #e2e8f0; padding-top:24px;">
                     <a th:href="@{/ui/purchasing/po}" style="padding:12px 24px; background:#64748b; color:#fff; text-decoration:none; border-radius:4px; font-weight:bold;">Cancel</a>
-                    <button type="submit" style="padding:12px 24px; background:#2563eb; color:#fff; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew} ? 'Save PO' : 'Update PO'">Save</button>
+                    <button data-ui-mutate type="submit" style="padding:12px 24px; background:#2563eb; color:#fff; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew} ? 'Save PO' : 'Update PO'">Save</button>
                 </div>
             </form>
         </div>
@@ -697,7 +710,7 @@
                 <input type="hidden" name="basePrice" class="base-price-input" value="">
                 <input type="hidden" name="taxRate" class="tax-rate-input" value="">
                 <input type="hidden" name="priceSource" class="price-source-input" value="PRICE_LIST">
-                <input type="text" class="price-display" value="" inputmode="decimal" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" required style="width:145px; padding:4px; text-align:right;">
+                <input type="text" class="price-display" value="" inputmode="decimal" aria-label="Harga satuan" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
                 <div class="condition-info" style="font-size:11px; color:#64748b;"></div>
             </td>
             <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;">Rp 0</td>

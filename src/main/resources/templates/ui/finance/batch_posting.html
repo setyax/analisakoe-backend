@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -14,7 +14,7 @@
                 <div th:if="${success}" class="success-msg" th:text="${success}"></div>
                 <div th:if="${error}" class="error-msg" th:text="${error}"></div>
 
-                <form th:action="@{/ui/finance/batch-posting/post}" method="post">
+                <form data-ui-mutate id="batchPostForm" th:action="@{/ui/finance/batch-posting/post}" method="post" onsubmit="return confirmBatchPost(event)">
                     <div class="grid">
                         <!-- KOLOM KIRI: AR COLLECTION DRAFT -->
                         <article>
@@ -22,7 +22,7 @@
                             <table class="erp-table">
                                 <thead>
                                     <tr>
-                                        <th style="width:30px;"><input type="checkbox" onclick="toggleAll(this, 'arIds')"></th>
+                                        <th style="width:30px;"><input type="checkbox" aria-label="Pilih semua Draft AR" onclick="toggleAll(this, 'arIds')"></th>
                                         <th>No. AR</th><th>Tanggal</th><th style="text-align:right;">Amount</th>
                                     </tr>
                                 </thead>
@@ -44,7 +44,7 @@
                             <table class="erp-table">
                                 <thead>
                                     <tr>
-                                        <th style="width:30px;"><input type="checkbox" onclick="toggleAll(this, 'apIds')"></th>
+                                        <th style="width:30px;"><input type="checkbox" aria-label="Pilih semua Draft AP" onclick="toggleAll(this, 'apIds')"></th>
                                         <th>No. AP</th><th>Tanggal</th><th style="text-align:right;">Amount</th>
                                     </tr>
                                 </thead>
@@ -62,7 +62,7 @@
                     </div>
 
                     <div style="margin-top: 20px; border-top: 1px solid #a0a0a0; padding-top: 15px;">
-                        <button type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;">Post Selected to GL</button>
+                        <button data-ui-mutate type="submit" class="erp-btn erp-btn-primary" style="padding: 8px 30px; font-weight: bold;">Post Selected to GL</button>
                     </div>
                 </form>
             </div>
@@ -70,6 +70,20 @@
     </main>
 </div>
 <script>
+    function confirmBatchPost(event) {
+        var count = document.querySelectorAll('input[name="arIds"]:checked, input[name="apIds"]:checked').length;
+        if (count === 0) {
+            event.preventDefault();
+            window.erpToast('Pilih minimal satu transaksi AR/AP untuk diposting.', 'error');
+            return false;
+        }
+        event.preventDefault();
+        window.erpConfirm('Posting ' + count + ' transaksi terpilih ke General Ledger?', function(){
+            document.getElementById('batchPostForm').submit();
+        }, 'Konfirmasi Batch Posting');
+        return false;
+    }
+
     function toggleAll(source, name) {
         document.querySelectorAll(`input[name="${name}"]`).forEach(cb => cb.checked = source.checked);
     }

@@ -1,9 +1,22 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
     <title th:text="${pageTitle}">Buat Direct PO</title>
     <link rel="stylesheet" th:href="@{/css/theme.css}"/>
+    <meta name="ui-guard" content="true">
+    <meta name="ui-readonly" th:attr="content=${uiReadOnly ?: false}" content="false">
+    <meta name="ui-canwrite" th:attr="content=${uiCanWrite ?: true}" content="true">
+    <script>
+        document.addEventListener('DOMContentLoaded', function(){
+            function m(n){ var e=document.querySelector('meta[name="'+n+'"]'); return e ? e.getAttribute('content') : null; }
+            if (m('ui-readonly') !== 'true' && m('ui-canwrite') !== 'false') return;
+            document.querySelectorAll('form[data-ui-mutate], button[type="submit"], button[data-ui-mutate]').forEach(function(el){
+                if (el.matches('button')) { el.disabled = true; el.setAttribute('aria-disabled','true'); }
+                else { el.classList.add('ui-blocked'); }
+            });
+        });
+    </script>
 </head>
 <body style="display:flex; margin:0; font-family:system-ui,sans-serif; background:#f1f5f9;">
 <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
@@ -15,7 +28,7 @@
          style="background:#fee2e2; color:#991b1b; padding:12px;
                 border-radius:8px; margin:16px 0;"></div>
 
-    <form th:action="@{/ui/purchasing/po/create-direct}" method="post"
+    <form data-ui-mutate th:action="@{/ui/purchasing/po/create-direct}" method="post"
           style="max-width:700px;">
 
         <label style="display:block; margin-bottom:12px;">
@@ -43,6 +56,7 @@
                     <select name="itemIds" required style="width:100%; padding:8px;">
                         <option value="">— Pilih —</option>
                         <option th:each="it : ${items}" th:value="${it.id}"
+                                th:attr="data-uom=${it.uomId}"
                                 th:text="${it.code + ' — ' + it.name}"></option>
                     </select>
                 </label>
@@ -53,7 +67,7 @@
                     <input type="number" name="prices" min="0.01" step="0.01" required value="0" style="width:100%; padding:8px;"/>
                 </label>
                 <label>UOM ID
-                    <input type="number" name="uomIds" readonly
+                    <input type="number" name="uomIds" id="uomIds" readonly aria-label="UOM item terpilih"
                            th:value="${items != null and !items.isEmpty() ? items[0].uomId : ''}"
                            style="width:100%; padding:8px; background:#f1f5f9;"/>
                 </label>
@@ -94,7 +108,7 @@
 
         <input type="hidden" name="isNewSupplier" value="false"/>
 
-        <button type="submit"
+        <button data-ui-mutate type="submit"
                 style="padding:10px 24px; background:#2563eb; color:#fff;
                        border:none; border-radius:8px; cursor:pointer;">
             Simpan PO
@@ -112,6 +126,10 @@ function recalcTotal() {
 }
 document.querySelector('[name="qtys"]').addEventListener('input', recalcTotal);
 document.querySelector('[name="prices"]').addEventListener('input', recalcTotal);
+document.querySelector('[name="itemIds"]').addEventListener('change', function(){
+    var selected = this.options[this.selectedIndex];
+    document.getElementById('uomIds').value = selected && selected.dataset.uom ? selected.dataset.uom : '';
+});
 window.addEventListener('DOMContentLoaded', recalcTotal);
 
 async function checkPolicy() {

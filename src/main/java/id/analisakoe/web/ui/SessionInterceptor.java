@@ -86,6 +86,17 @@ public class SessionInterceptor implements HandlerInterceptor {
             return false;
         }
 
+        // Info akses dipakai template untuk menyembunyikan/menonaktifkan tombol mutasi.
+        // Otorisasi tetap dijalankan server-side di bawah (tidak hanya mengandalkan UI).
+        String ctx = request.getContextPath() == null ? "" : request.getContextPath();
+        String uiPath = request.getRequestURI();
+        if (!ctx.isEmpty() && uiPath.startsWith(ctx)) {
+            uiPath = uiPath.substring(ctx.length());
+        }
+        boolean demoUser = user.getRoles() != null && user.getRoles().contains("DEMO");
+        request.setAttribute("uiReadOnly", demoUser);
+        request.setAttribute("uiCanWrite", !demoUser && canWriteUi(uiPath, user));
+
         // Akun demo bersifat read-only: semua mutasi via UI ditolak.
         String method = request.getMethod();
         boolean readOnly = "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
@@ -116,5 +127,24 @@ public class SessionInterceptor implements HandlerInterceptor {
             }
         }
         return true;
+    }
+
+    /** Permission write untuk path UI; null berarti halaman tanpa izin tambahan. */
+    private static String requiredPermission(String path) {
+        for (Map.Entry<String, String> e : WRITE_PERMISSIONS.entrySet()) {
+            if (path.startsWith(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    private static boolean canWriteUi(String path, SessionUser user) {
+        String required = requiredPermission(path);
+        if (required == null) {
+            return true;
+        }
+        boolean admin = user.getRoles() != null && user.getRoles().contains("ADMIN");
+        return admin || user.hasPermission(required);
     }
 }

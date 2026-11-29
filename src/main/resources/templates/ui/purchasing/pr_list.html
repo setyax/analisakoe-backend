@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div class="app-layout">
@@ -100,25 +100,28 @@
 
     function doAction(action) {
         const selected = document.querySelector('input[name="selRow"]:checked');
-        if (!selected) { alert('Pilih data terlebih dahulu!'); return; }
+        if (!selected) { window.erpToast('Pilih data terlebih dahulu!', 'error'); return; }
         
         const id = selected.value;
         const status = selected.getAttribute('data-status');
         const baseUrl = CONTEXT_PATH + 'ui/purchasing/pr/' + id;
 
-        if (action === 'edit' && status !== 'DRAFT') { alert('Hanya PR DRAFT yang bisa diedit.'); return; }
-        if (action === 'confirm' && status !== 'DRAFT') { alert('Hanya PR DRAFT yang bisa di-confirm.'); return; }
-        if (action === 'unconfirm' && status !== 'CONFIRMED') { alert('Hanya PR CONFIRMED yang bisa di-unconfirm.'); return; }
-        if (action === 'void' && status === 'VOID') { alert('PR sudah VOID.'); return; }
-        if (action === 'delete' && status !== 'DRAFT') { alert('Hanya PR DRAFT yang bisa dihapus.'); return; }
+        if (action === 'edit' && status !== 'DRAFT') { window.erpToast('Hanya PR DRAFT yang bisa diedit.', 'error'); return; }
+        if (action === 'confirm' && status !== 'DRAFT') { window.erpToast('Hanya PR DRAFT yang bisa di-confirm.', 'error'); return; }
+        if (action === 'unconfirm' && status !== 'CONFIRMED') { window.erpToast('Hanya PR CONFIRMED yang bisa di-unconfirm.', 'error'); return; }
+        if (action === 'void' && status === 'VOID') { window.erpToast('PR sudah VOID.', 'error'); return; }
+        if (action === 'delete' && status !== 'DRAFT') { window.erpToast('Hanya PR DRAFT yang bisa dihapus.', 'error'); return; }
 
-        if (action === 'delete') { if (!confirm('Hapus PR ini?')) return; }
-        else if (action === 'confirm') { if (!confirm('Confirm PR ini?')) return; }
-        else if (action === 'unconfirm') { if (!confirm('Unconfirm PR ini?')) return; }
-        else if (action === 'void') { if (!confirm('Void PR ini?')) return; }
-
-        if (action === 'edit') { window.location.href = baseUrl + '/edit'; }
-        else { submitForm(baseUrl + '/' + action); }
+        const proceed = function(){
+            if (action === 'edit') { window.location.href = baseUrl + '/edit'; }
+            else { submitForm(baseUrl + '/' + action); }
+        };
+        const labels = {
+            delete: 'Hapus PR ini?', confirm: 'Confirm PR ini?',
+            unconfirm: 'Unconfirm PR ini?', void: 'Void PR ini?'
+        };
+        if (labels[action]) { window.erpConfirm(labels[action], proceed); }
+        else { proceed(); }
     }
 
     function submitForm(url) {
