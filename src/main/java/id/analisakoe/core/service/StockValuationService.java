@@ -233,7 +233,7 @@ public class StockValuationService {
         @SuppressWarnings("unchecked")
         List<?> rows = em.createNativeQuery(
                 "SELECT qty, avg_cost, total_value FROM inv.stock_balance " +
-                "WHERE tenant_id=:tenantId AND item_id=:itemId AND warehouse_id=:whId")
+                "WHERE tenant_id=:tenantId AND item_id=:itemId AND warehouse_id=:whId FOR UPDATE")
                 .setParameter("tenantId", tenantId).setParameter("itemId", itemId).setParameter("whId", warehouseId)
                 .getResultList();
         if (rows.isEmpty()) {
@@ -275,7 +275,7 @@ public class StockValuationService {
     private Object[] getOrCreateBalance(Long itemId, Long warehouseId) {
         List<?> rows = em.createNativeQuery(
             "SELECT qty, avg_cost, total_value FROM inv.stock_balance " +
-            "WHERE tenant_id = :tenant AND item_id = :itemId AND warehouse_id = :whId")
+            "WHERE tenant_id = :tenant AND item_id = :itemId AND warehouse_id = :whId FOR UPDATE")
             .setParameter("tenant", tenant()).setParameter("itemId", itemId)
             .setParameter("whId", warehouseId).getResultList();
 

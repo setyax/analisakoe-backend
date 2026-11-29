@@ -1,6 +1,7 @@
 package id.analisakoe.web.ui;
 
 import id.analisakoe.context.ContextService;
+import id.analisakoe.core.service.NumberRangeService;
 
 import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.fin.service.JournalService;
@@ -26,9 +27,13 @@ public class UiSalesInvoiceController {
     @Autowired
     private ContextService context;
 
+    @Autowired
+    private NumberRangeService numberRangeService;
+
     // ---- Konstanta alur SO -> DO -> SI ----
     private static final String SO_STATUSES = "('CONFIRMED','DELIVERED')";
-    private static final String DO_STATUSES = "('CONFIRMED','DELIVERED','CLOSED')";
+    private static final String DO_STATUSES =
+        "('READY_TO_SHIP','PARTIALLY_SHIPPED','SHIPPED','DELIVERED','CLOSED','CONFIRMED')";
     private static final BigDecimal PPN_RATE = new BigDecimal("11");   // sama dengan SO: PPN tetap 11%
 
     private final MenuService menuService;
@@ -122,13 +127,14 @@ public class UiSalesInvoiceController {
             "LEFT JOIN md.customer c ON c.id = COALESCE(doh.customer_id, so.customer_id) " +
             "WHERE doh.tenant_id = :tenantId AND doh.company_id = :compId " +
             "  AND doh.status IN " + DO_STATUSES + " " +
+            "  AND doh.goods_issue_status IN ('PARTIAL','POSTED') " +
             "  AND so.status  IN " + SO_STATUSES + " " +
             // hanya DO yang masih punya sisa qty untuk ditagih
             "  AND (SELECT COALESCE(SUM(dod.qty), 0) FROM sal.delivery_order_dtl dod " +
             "       WHERE dod.header_id = doh.id) " +
             "    > (SELECT COALESCE(SUM(sid.qty), 0) FROM sal.sales_invoice_dtl sid " +
             "       JOIN sal.sales_invoice_hdr sih ON sih.id = sid.header_id " +
-            "       WHERE sih.do_id = doh.id AND sih.status IS DISTINCT FROM 'VOID') " +
+            "       WHERE sih.do_id = doh.id AND sih.status IN ('CONFIRMED','POSTED','PAID','PARTIAL')) " +
             "ORDER BY doh.id DESC";
 
         List<Object[]> rows = em.createNativeQuery(sql)
@@ -330,6 +336,7 @@ public class UiSalesInvoiceController {
                 "JOIN sal.sales_order_hdr so ON so.id = doh.so_id " +
                 "WHERE doh.id = :doId AND doh.tenant_id = :tenantId AND doh.company_id = :compId " +
                 "AND doh.status IN " + DO_STATUSES + " " +
+                "AND doh.goods_issue_status IN ('PARTIAL','POSTED') " +
                 "AND so.status IN " + SO_STATUSES)
                 .setParameter("doId", doId)
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", compId)
@@ -345,7 +352,7 @@ public class UiSalesInvoiceController {
             "                 JOIN sal.sales_invoice_hdr sih ON sih.id = sid.header_id " +
             "                 WHERE sih.do_id = dod.header_id " +
             "                   AND sid.item_id = dod.item_id AND sid.uom_id = dod.uom_id " +
-            "                   AND sih.status IS DISTINCT FROM 'VOID'), 0), " +
+            "                   AND sih.status IN ('CONFIRMED','POSTED','PAID','PARTIAL')), 0), " +
             "       sod.price " +
             "FROM sal.delivery_order_dtl dod " +
             "JOIN sal.delivery_order_hdr doh ON doh.id = dod.header_id " +
@@ -401,15 +408,7 @@ public class UiSalesInvoiceController {
     }
 
     private String generateDocNo(Long compId) {
-        try {
-            Object result = em.createNativeQuery(
-                "SELECT COUNT(*) FROM sal.sales_invoice_hdr WHERE company_id = :compId")
-                .setParameter("compId", compId).getSingleResult();
-            Long count = ((Number) result).longValue() + 1;
-            return String.format("INV-%d-%04d", LocalDate.now().getYear(), count);
-        } catch (Exception e) {
-            return "INV-" + System.currentTimeMillis();
-        }
+        return numberRangeService.generate("SALES_INVOICE", "INV", LocalDate.now(), context.tenantId(), compId);
     }
 
     // ============================================================
@@ -446,11 +445,14 @@ public class UiSalesInvoiceController {
 
                 // 2. Jurnal: Dr Piutang (1201) / Cr Pendapatan (4101) + Cr Hutang PPN (2201)
                 String remarks = "Auto-Journal Sales Invoice " + docNo;
-                journalService.createJournal(tenantId, compId, docDate, "SALES", remarks, java.util.List.of(
-                    new JournalService.JournalLine("1201", total, BigDecimal.ZERO, "Piutang Usaha"),
-                    new JournalService.JournalLine("4101", BigDecimal.ZERO, total.subtract(tax), "Pendapatan Penjualan"),
-                    new JournalService.JournalLine("2201", BigDecimal.ZERO, tax, "Hutang PPN")
-                ));
+                BigDecimal net = total.subtract(tax);
+                List<JournalService.JournalLine> salesLines = new ArrayList<>();
+                salesLines.add(new JournalService.JournalLine("1201", total, BigDecimal.ZERO, "Piutang Usaha"));
+                if (net.signum() > 0)
+                    salesLines.add(new JournalService.JournalLine("4101", BigDecimal.ZERO, net, "Pendapatan Penjualan"));
+                if (tax.signum() > 0)
+                    salesLines.add(new JournalService.JournalLine("2201", BigDecimal.ZERO, tax, "Hutang PPN"));
+                journalService.createJournal(tenantId, compId, docDate, "SALES", remarks, salesLines);
                 // Tandai jurnal agar unconfirm/void bisa menemukannya
                 em.createNativeQuery(
                     "UPDATE fin.journal_hdr SET ref_type = 'SALES_INVOICE', ref_id = :id " +
@@ -486,7 +488,8 @@ public class UiSalesInvoiceController {
         try {
             // 1. Cek status invoice
             List<?> statusList = em.createNativeQuery(
-                "SELECT status, doc_no FROM sal.sales_invoice_hdr WHERE id = :id "
+                "SELECT status, doc_no, doc_date, COALESCE(total_amount,0), COALESCE(tax_amount,0), tenant_id, company_id "
+                + "FROM sal.sales_invoice_hdr WHERE id = :id "
                 + "AND tenant_id = :tenantId AND company_id = :compId")
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
@@ -499,6 +502,15 @@ public class UiSalesInvoiceController {
             Object[] row = (Object[]) statusList.get(0);
             String status = row[0] != null ? row[0].toString() : "";
             String docNo = row[1] != null ? row[1].toString() : "?";
+            LocalDate docDate = row[2] instanceof LocalDate ? (LocalDate) row[2]
+                : row[2] instanceof java.sql.Timestamp ? ((java.sql.Timestamp) row[2]).toLocalDateTime().toLocalDate()
+                : row[2] instanceof java.sql.Date ? ((java.sql.Date) row[2]).toLocalDate()
+                : LocalDate.parse(row[2].toString().substring(0, 10));
+            BigDecimal total = new BigDecimal(row[3] == null ? "0" : row[3].toString());
+            BigDecimal tax = new BigDecimal(row[4] == null ? "0" : row[4].toString());
+            final Long tenantId = ((Number) row[5]).longValue();
+            final Long compId = ((Number) row[6]).longValue();
+            BigDecimal net = total.subtract(tax);
 
             if (!"CONFIRMED".equals(status)) {
                 throw new RuntimeException(
@@ -506,11 +518,24 @@ public class UiSalesInvoiceController {
                     "Status saat ini: " + status);
             }
 
-            // 2. Hapus jurnal SALES yang terkait (dibuat saat confirm)
-            journalService.deleteByTypeAndRemarks(context.tenantId(), context.companyId(),
-                "SALES", "Auto-Journal Sales Invoice " + docNo);
+            // 2. BUAT JURNAL REVERSAL (jurnal lama tetap tersimpan sebagai audit trail)
+            List<JournalService.JournalLine> reversalLines = new ArrayList<>();
+            if (net.signum() > 0)
+                reversalLines.add(new JournalService.JournalLine("4101", net, BigDecimal.ZERO, "Penjualan (Reversal)"));
+            if (tax.signum() > 0)
+                reversalLines.add(new JournalService.JournalLine("2201", tax, BigDecimal.ZERO, "Hutang PPN (Reversal)"));
+            reversalLines.add(new JournalService.JournalLine("1201", BigDecimal.ZERO, total, "Piutang Usaha (Reversal)"));
+            journalService.createJournal(tenantId, compId, docDate, "SALES_REVERSE",
+                "Unconfirm Sales Invoice " + docNo, reversalLines);
 
-            // 3. Kembalikan status ke DRAFT
+            // 3. Tandai jurnal lama sebagai REVERSED agar tidak dihitung dalam laporan
+            em.createNativeQuery(
+                    "UPDATE fin.journal_hdr SET status = 'REVERSED' WHERE ref_type = 'SALES_INVOICE' "
+                    + "AND ref_id = :id AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
+
+            // 4. Kembalikan status ke DRAFT
             em.createNativeQuery(
                 "UPDATE sal.sales_invoice_hdr SET status = 'DRAFT' WHERE id = :id "
                 + "AND tenant_id = :tenantId AND company_id = :compId")
@@ -519,7 +544,7 @@ public class UiSalesInvoiceController {
                 .executeUpdate();
 
             ra.addFlashAttribute("success",
-                "Sales Invoice " + docNo + " berhasil di-unconfirm. Status kembali ke DRAFT.");
+                "Sales Invoice " + docNo + " berhasil di-unconfirm. Jurnal reversal dibuat dan status kembali ke DRAFT.");
 
         } catch (Exception e) {
             Throwable root = e;
@@ -540,7 +565,8 @@ public class UiSalesInvoiceController {
         try {
             // 1. Cek status invoice
             List<?> statusList = em.createNativeQuery(
-                "SELECT status, paid_amount, doc_no, tenant_id, company_id FROM sal.sales_invoice_hdr "
+                "SELECT status, paid_amount, doc_no, tenant_id, company_id, doc_date, "
+                + "COALESCE(total_amount,0), COALESCE(tax_amount,0) FROM sal.sales_invoice_hdr "
                 + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
@@ -556,6 +582,13 @@ public class UiSalesInvoiceController {
             String docNo = row[2] != null ? row[2].toString() : "?";
             final Long tenantId = ((Number) row[3]).longValue();
             final Long compId = ((Number) row[4]).longValue();
+            LocalDate docDate = row[5] instanceof LocalDate ? (LocalDate) row[5]
+                : row[5] instanceof java.sql.Timestamp ? ((java.sql.Timestamp) row[5]).toLocalDateTime().toLocalDate()
+                : row[5] instanceof java.sql.Date ? ((java.sql.Date) row[5]).toLocalDate()
+                : LocalDate.parse(row[5].toString().substring(0, 10));
+            BigDecimal total = new BigDecimal(row[6] == null ? "0" : row[6].toString());
+            BigDecimal tax = new BigDecimal(row[7] == null ? "0" : row[7].toString());
+            BigDecimal net = total.subtract(tax);
 
             // 2. VALIDASI: PAID / PARTIAL tidak bisa void
             if ("PAID".equals(status)) {
@@ -603,43 +636,28 @@ public class UiSalesInvoiceController {
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
                 .executeUpdate();
 
-            // 7. Reverse jurnal SALES (jika ada)
-            try {
-                Object[] jvInfo = (Object[]) em.createNativeQuery(
-                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'SALES_INVOICE' AND ref_id = :id AND status = 'POSTED' "
-                    + "AND tenant_id = :tenantId AND company_id = :compId")
-                    .setParameter("id", id)
-                    .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
-                    .getSingleResult();
+            // 7. Reverse jurnal SALES via service (tanggal dokumen asal, tanpa silent catch)
+            Long postedJournals = ((Number) em.createNativeQuery(
+                    "SELECT COUNT(*) FROM fin.journal_hdr WHERE ref_type = 'SALES_INVOICE' AND ref_id = :id "
+                    + "AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .getSingleResult()).longValue();
 
-                Long origJvId = ((Number) jvInfo[0]).longValue();
-                List<Object[]> jvLines = em.createNativeQuery(
-                    "SELECT account_id, debit, credit FROM fin.journal_dtl WHERE header_id = :hdr")
-                    .setParameter("hdr", origJvId).getResultList();
-
-                String revDocNo = "REV-VOID-SI-" + id;
-                Long revJvId = ((Number) em.createNativeQuery(
-                    "INSERT INTO fin.journal_hdr " +
-                    "(tenant_id, company_id, doc_no, doc_date, journal_type, remarks, status, ref_type, ref_id) " +
-                    "VALUES (:tenantId, :compId, :docNo, CURRENT_DATE, 'VOID_SALES', :remarks, 'POSTED', 'SALES_INVOICE_VOID', :id) RETURNING id")
-                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
-                    .setParameter("docNo", revDocNo)
-                    .setParameter("remarks", "Void journal for SI " + docNo)
-                    .setParameter("id", id)
-                    .getSingleResult()).longValue();
-
-                for (Object[] line : jvLines) {
-                    Long accId = ((Number) line[0]).longValue();
-                    BigDecimal dr = new BigDecimal(line[1].toString());
-                    BigDecimal cr = new BigDecimal(line[2].toString());
-                    em.createNativeQuery(
-                        "INSERT INTO fin.journal_dtl (header_id, account_id, debit, credit, description) " +
-                        "VALUES (:hdr, :acc, :dr, :cr, :desc)")
-                        .setParameter("hdr", revJvId).setParameter("acc", accId)
-                        .setParameter("dr", cr).setParameter("cr", dr)
-                        .setParameter("desc", "Reversal void SI " + docNo).executeUpdate();
-                }
-            } catch (Exception ignore) { /* Jika tidak ada jurnal, skip */ }
+            if (postedJournals > 0 && total.signum() > 0) {
+                List<JournalService.JournalLine> reversalLines = new ArrayList<>();
+                if (net.signum() > 0)
+                    reversalLines.add(new JournalService.JournalLine("4101", net, BigDecimal.ZERO, "Penjualan (Reversal Void)"));
+                if (tax.signum() > 0)
+                    reversalLines.add(new JournalService.JournalLine("2201", tax, BigDecimal.ZERO, "Hutang PPN (Reversal Void)"));
+                reversalLines.add(new JournalService.JournalLine("1201", BigDecimal.ZERO, total, "Piutang Usaha (Reversal Void)"));
+                journalService.createJournal(tenantId, compId, docDate, "VOID_SALES",
+                    "Void Sales Invoice " + docNo, reversalLines);
+                em.createNativeQuery(
+                        "UPDATE fin.journal_hdr SET status = 'REVERSED' WHERE ref_type = 'SALES_INVOICE' "
+                        + "AND ref_id = :id AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .executeUpdate();
+            }
 
             ra.addFlashAttribute("success", "Invoice " + docNo + " berhasil di-VOID.");
         } catch (Exception e) {

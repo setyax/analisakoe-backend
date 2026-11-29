@@ -18,6 +18,12 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * @deprecated Jalur lama. Jangan dipakai untuk transaksi baru: lifecycle kanonik adalah
+ * {@code DeliveryOrderService} (DO + Goods Issue) dan {@code UiSalesInvoiceController}
+ * (invoice dari DO yang sudah di-GI). Metode di kelas ini tidak lagi dipanggil UI maupun REST.
+ */
+@Deprecated
 @Service
 public class SalesDeliveryService {
 

@@ -7,6 +7,7 @@ import id.analisakoe.web.ui.SessionInterceptor;
 import id.analisakoe.web.ui.SessionUser;
 
 import id.analisakoe.core.menu.MenuService;
+import id.analisakoe.sal.service.SalesReturnService;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
@@ -28,10 +29,12 @@ public class UiSalesReturnController {
     private ContextService context;
     private final MenuService menuService;
     private final EntityManager em;
+    private final SalesReturnService salesReturnService;
 
-    public UiSalesReturnController(MenuService menuService, EntityManager em) {
+    public UiSalesReturnController(MenuService menuService, EntityManager em, SalesReturnService salesReturnService) {
         this.menuService = menuService;
         this.em = em;
+        this.salesReturnService = salesReturnService;
     }
 
     @GetMapping
@@ -83,12 +86,9 @@ public class UiSalesReturnController {
     @Transactional
     public String confirm(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE sal.sales_return_hdr SET status = 'CONFIRMED' WHERE id = :id "
-              + "AND tenant_id = :tenantId AND company_id = :compId")
-              .setParameter("id", id)
-              .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
-              .executeUpdate();
-            ra.addFlashAttribute("success", "Sales Return berhasil di-confirm.");
+            // Jalankan satu jalur kanonik: stok IN + jurnal retur + status POSTED.
+            salesReturnService.post(id);
+            ra.addFlashAttribute("success", "Sales Return berhasil di-posting (stok & jurnal dibuat).");
         } catch (Exception e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/ui/sales/returns";
     }
@@ -97,12 +97,8 @@ public class UiSalesReturnController {
     @Transactional
     public String unconfirm(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE sal.sales_return_hdr SET status = 'DRAFT' WHERE id = :id "
-              + "AND tenant_id = :tenantId AND company_id = :compId")
-              .setParameter("id", id)
-              .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
-              .executeUpdate();
-            ra.addFlashAttribute("success", "Sales Return berhasil di-unconfirm.");
+            salesReturnService.unpost(id);
+            ra.addFlashAttribute("success", "Sales Return berhasil di-unpost (stok & jurnal dibalik).");
         } catch (Exception e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/ui/sales/returns";
     }
@@ -111,6 +107,14 @@ public class UiSalesReturnController {
     @Transactional
     public String voidSR(@PathVariable Long id, RedirectAttributes ra) {
         try {
+            Object status = em.createNativeQuery(
+                    "SELECT status FROM sal.sales_return_hdr WHERE id = :id "
+                    + "AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+                .getSingleResult();
+            if ("POSTED".equals(String.valueOf(status)))
+                throw new IllegalStateException("Retur sudah POSTED. Lakukan unpost terlebih dahulu sebelum void.");
             em.createNativeQuery("UPDATE sal.sales_return_hdr SET status = 'VOID' WHERE id = :id "
               + "AND tenant_id = :tenantId AND company_id = :compId")
               .setParameter("id", id)

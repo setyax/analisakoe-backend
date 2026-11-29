@@ -623,15 +623,31 @@ public class DeliveryOrderService {
     }
 
     private void refreshGoodsIssueStatus(Long doId) {
-        Object[] totals = (Object[]) em.createNativeQuery(
-                "SELECT COALESCE(SUM(qty),0), COALESCE(SUM(gi_posted_qty),0) " +
-                "FROM sal.delivery_order_dtl WHERE header_id=:id")
+        Object[] hdr = (Object[]) em.createNativeQuery(
+                "SELECT tenant_id, company_id, status FROM sal.delivery_order_hdr WHERE id=:id")
                 .setParameter("id", doId).getSingleResult();
+        Long tenantId = ((Number) hdr[0]).longValue();
+        Long compId = ((Number) hdr[1]).longValue();
+        String currentStatus = hdr[2] == null ? "" : hdr[2].toString();
+
+        // Status terminal tidak boleh diturunkan oleh posting GI berikutnya.
+        if (List.of("DELIVERED", "CLOSED", "CONFIRMED", "VOID", "CANCELLED").contains(currentStatus)) {
+            return;
+        }
+
+        Object[] totals = (Object[]) em.createNativeQuery(
+                "SELECT COALESCE(SUM(d.qty),0), COALESCE(SUM(d.gi_posted_qty),0) " +
+                "FROM sal.delivery_order_dtl d JOIN sal.delivery_order_hdr h ON h.id=d.header_id " +
+                "WHERE d.header_id=:id AND h.tenant_id=:tenantId AND h.company_id=:compId")
+                .setParameter("id", doId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .getSingleResult();
         BigDecimal ordered = new BigDecimal(totals[0].toString());
         BigDecimal posted = new BigDecimal(totals[1].toString());
         boolean hasReversal = ((Number) em.createNativeQuery(
-                "SELECT COUNT(*) FROM inv.transaction_header WHERE source_do_id=:id AND reversal_of_header_id IS NOT NULL")
-                .setParameter("id", doId).getSingleResult()).longValue() > 0;
+                "SELECT COUNT(*) FROM inv.transaction_header WHERE source_do_id=:id " +
+                "AND reversal_of_header_id IS NOT NULL AND tenant_id=:tenantId")
+                .setParameter("id", doId).setParameter("tenantId", tenantId)
+                .getSingleResult()).longValue() > 0;
 
         String giStatus;
         String doStatus;
@@ -645,8 +661,11 @@ public class DeliveryOrderService {
             giStatus = "PARTIAL";
             doStatus = "PARTIALLY_SHIPPED";
         }
-        em.createNativeQuery("UPDATE sal.delivery_order_hdr SET goods_issue_status=:giStatus, status=:doStatus WHERE id=:id")
-                .setParameter("giStatus", giStatus).setParameter("doStatus", doStatus).setParameter("id", doId).executeUpdate();
+        em.createNativeQuery("UPDATE sal.delivery_order_hdr SET goods_issue_status=:giStatus, status=:doStatus "
+                + "WHERE id=:id AND tenant_id=:tenantId AND company_id=:compId")
+                .setParameter("giStatus", giStatus).setParameter("doStatus", doStatus)
+                .setParameter("id", doId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
     }
 
     private void ensureInventoryPeriodOpen(Long tenantId, Long compId, LocalDate docDate) {
