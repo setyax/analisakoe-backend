@@ -12,6 +12,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -446,9 +447,53 @@ public class StockValuationService {
         return rows.isEmpty() ? BigDecimal.ZERO : new BigDecimal(rows.get(0).toString());
     }
 	
-	    // ============================================================
+    // ============================================================
     // RECALCULATE PERIODE — HANYA TRANSAKSI CONFIRMED
     // ============================================================
+    private static final int REPLAY_CHUNK_SIZE = 500;
+
+    private static final class ReplayState {
+        private BigDecimal qty = BigDecimal.ZERO;
+        private BigDecimal value = BigDecimal.ZERO;
+    }
+
+    private static final class PeriodState {
+        private final BigDecimal beginQty;
+        private final BigDecimal beginAvgCost;
+        private final BigDecimal beginValue;
+        private BigDecimal inQty = BigDecimal.ZERO;
+        private BigDecimal inValue = BigDecimal.ZERO;
+        private BigDecimal outQty = BigDecimal.ZERO;
+        private BigDecimal outValue = BigDecimal.ZERO;
+        private BigDecimal runningQty;
+        private BigDecimal runningValue;
+
+        private PeriodState(BigDecimal beginQty, BigDecimal beginAvgCost, BigDecimal beginValue) {
+            this.beginQty = beginQty;
+            this.beginAvgCost = beginAvgCost;
+            this.beginValue = beginValue;
+            this.runningQty = beginQty;
+            this.runningValue = beginValue;
+        }
+    }
+
+    private static final class SnapshotRow {
+        private final Long itemId;
+        private final PeriodState state;
+        private final BigDecimal endQty;
+        private final BigDecimal endValue;
+        private final BigDecimal endAvgCost;
+
+        private SnapshotRow(Long itemId, PeriodState state,
+                            BigDecimal endQty, BigDecimal endValue, BigDecimal endAvgCost) {
+            this.itemId = itemId;
+            this.state = state;
+            this.endQty = endQty;
+            this.endValue = endValue;
+            this.endAvgCost = endAvgCost;
+        }
+    }
+
     @Transactional
     public java.util.Map<String, Object> recalculatePeriod(
             LocalDate startDate, LocalDate endDate, Long warehouseId) {
@@ -456,114 +501,31 @@ public class StockValuationService {
         if (warehouseId == null) warehouseId = 1L;
         String period = startDate.toString().substring(0, 7);
 
-        // 1. Ambil item yang punya movement VALID sampai endDate
+        // 1. Ambil item yang punya movement VALID sampai endDate, diurutkan supaya chunk stabil.
         List<?> itemIdRows = em.createNativeQuery(
             "SELECT DISTINCT sm.item_id FROM inv.stock_movement sm " +
             "WHERE sm.tenant_id = :tenant AND sm.warehouse_id = :whId " +
             "AND sm.movement_date <= :endDate " +
-            "AND (" + buildValidReferenceFilter("sm") + ")")
+            "AND (" + buildValidReferenceFilter("sm") + ") " +
+            "ORDER BY sm.item_id")
             .setParameter("tenant", tenant())
             .setParameter("whId", warehouseId)
             .setParameter("endDate", endDate)
             .getResultList();
 
-        int processed = 0;
-
+        List<Long> allItemIds = new ArrayList<>();
         for (Object itemIdObj : itemIdRows) {
-            Long itemId = ((Number) itemIdObj).longValue();
+            if (itemIdObj != null) allItemIds.add(((Number) itemIdObj).longValue());
+        }
 
-            // 2. Begin state — replay movement valid sebelum startDate
-            BigDecimal[] beginState = replayUpTo(itemId, warehouseId, startDate.minusDays(1));
-            BigDecimal beginQty     = beginState[0];
-            BigDecimal beginAvgCost = beginState[1];
-            BigDecimal beginValue   = beginQty.multiply(beginAvgCost);
+        int processed = 0;
+        for (int offset = 0; offset < allItemIds.size(); offset += REPLAY_CHUNK_SIZE) {
+            int limit = Math.min(offset + REPLAY_CHUNK_SIZE, allItemIds.size());
+            List<Long> chunk = allItemIds.subList(offset, limit);
 
-            // 3. Movement dalam periode — HANYA yang CONFIRMED
-            List<?> movements = em.createNativeQuery(
-                "SELECT sm.direction, sm.qty, sm.unit_cost " +
-                "FROM inv.stock_movement sm " +
-                "WHERE sm.tenant_id = :tenant AND sm.warehouse_id = :whId AND sm.item_id = :itemId " +
-                "AND sm.movement_date BETWEEN :startDate AND :endDate " +
-                "AND (" + buildValidReferenceFilter("sm") + ") " +
-                "ORDER BY sm.movement_date, sm.id")
-                .setParameter("tenant", tenant())
-                .setParameter("whId", warehouseId)
-                .setParameter("itemId", itemId)
-                .setParameter("startDate", startDate)
-                .setParameter("endDate", endDate)
-                .getResultList();
-
-            BigDecimal inQty = BigDecimal.ZERO, inValue = BigDecimal.ZERO;
-            BigDecimal outQty = BigDecimal.ZERO, outValue = BigDecimal.ZERO;
-            BigDecimal runningQty   = beginQty;
-            BigDecimal runningValue = beginValue;
-
-            for (Object rowObj : movements) {
-                Object[] mov = (Object[]) rowObj;
-                String direction = mov[0].toString();
-                BigDecimal mqty = new BigDecimal(mov[1].toString());
-
-                if ("IN".equals(direction)) {
-                    BigDecimal unitCost = new BigDecimal(mov[2].toString());
-                    BigDecimal addValue = mqty.multiply(unitCost);
-                    inQty   = inQty.add(mqty);
-                    inValue = inValue.add(addValue);
-                    runningQty   = runningQty.add(mqty);
-                    runningValue = runningValue.add(addValue);
-                } else {
-                    BigDecimal avgCost = runningQty.compareTo(BigDecimal.ZERO) > 0
-                        ? runningValue.divide(runningQty, 4, RoundingMode.HALF_UP)
-                        : BigDecimal.ZERO;
-                    BigDecimal cogs = mqty.multiply(avgCost);
-                    outQty   = outQty.add(mqty);
-                    outValue = outValue.add(cogs);
-                    runningQty   = runningQty.subtract(mqty);
-                    runningValue = runningValue.subtract(cogs);
-                }
-            }
-
-            BigDecimal endQty     = runningQty;
-            BigDecimal endValue   = runningValue;
-            BigDecimal endAvgCost = endQty.compareTo(BigDecimal.ZERO) > 0
-                ? endValue.divide(endQty, 4, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
-
-            // 4. Upsert snapshot
-            em.createNativeQuery(
-                "INSERT INTO inv.stock_period_snapshot " +
-                "(tenant_id, warehouse_id, item_id, period, period_start, period_end, " +
-                " begin_qty, begin_avg_cost, begin_value, " +
-                " in_qty, in_value, out_qty, out_value, " +
-                " end_qty, end_avg_cost, end_value, cogs, recalculated_at) " +
-                "VALUES (:tenant, :whId, :itemId, :period, :startDate, :endDate, " +
-                " :beginQty, :beginAvgCost, :beginValue, " +
-                " :inQty, :inValue, :outQty, :outValue, " +
-                " :endQty, :endAvgCost, :endValue, :cogs, NOW()) " +
-                "ON CONFLICT (tenant_id, warehouse_id, item_id, period) DO UPDATE SET " +
-                " begin_qty=:beginQty, begin_avg_cost=:beginAvgCost, begin_value=:beginValue, " +
-                " in_qty=:inQty, in_value=:inValue, out_qty=:outQty, out_value=:outValue, " +
-                " end_qty=:endQty, end_avg_cost=:endAvgCost, end_value=:endValue, " +
-                " cogs=:cogs, recalculated_at=NOW()")
-                .setParameter("tenant", tenant())
-                .setParameter("whId", warehouseId)
-                .setParameter("itemId", itemId)
-                .setParameter("period", period)
-                .setParameter("startDate", startDate)
-                .setParameter("endDate", endDate)
-                .setParameter("beginQty", beginQty)
-                .setParameter("beginAvgCost", beginAvgCost)
-                .setParameter("beginValue", beginValue)
-                .setParameter("inQty", inQty)
-                .setParameter("inValue", inValue)
-                .setParameter("outQty", outQty)
-                .setParameter("outValue", outValue)
-                .setParameter("endQty", endQty)
-                .setParameter("endAvgCost", endAvgCost)
-                .setParameter("endValue", endValue)
-                .setParameter("cogs", outValue)
-                .executeUpdate();
-
-            processed++;
+            List<SnapshotRow> snapshots = calculateChunk(chunk, startDate, endDate, warehouseId);
+            batchUpsertSnapshots(snapshots, startDate, endDate, warehouseId, period);
+            processed += snapshots.size();
         }
 
         java.util.Map<String, Object> result = new java.util.HashMap<>();
@@ -572,6 +534,169 @@ public class StockValuationService {
         result.put("message", "Recalculate selesai untuk periode " + period +
             " (hanya transaksi CONFIRMED)");
         return result;
+    }
+
+    /**
+     * Satu chunk item: replay histori sebelum periode, replay periode, lalu siapkan snapshot.
+     * Logika pembulatan sengaja identik dengan implementasi per-item sebelumnya.
+     */
+    private List<SnapshotRow> calculateChunk(List<Long> itemIds, LocalDate startDate,
+                                             LocalDate endDate, Long warehouseId) {
+        Map<Long, ReplayState> history = new LinkedHashMap<>();
+        for (Long itemId : itemIds) history.put(itemId, new ReplayState());
+
+        List<?> historyRows = em.createNativeQuery(
+            "SELECT sm.item_id, sm.direction, sm.qty, sm.unit_cost FROM inv.stock_movement sm " +
+            "WHERE sm.tenant_id = :tenant AND sm.warehouse_id = :whId " +
+            "AND sm.item_id IN (:itemIds) AND sm.movement_date < :startDate " +
+            "AND (" + buildValidReferenceFilter("sm") + ") " +
+            "ORDER BY sm.item_id, sm.movement_date, sm.id")
+            .setParameter("tenant", tenant())
+            .setParameter("whId", warehouseId)
+            .setParameter("itemIds", new ArrayList<>(itemIds))
+            .setParameter("startDate", startDate)
+            .getResultList();
+
+        for (Object rowObj : historyRows) {
+            Object[] mov = (Object[]) rowObj;
+            ReplayState state = history.get(longValue(mov[0]));
+            if (state == null) continue;
+            BigDecimal mqty = new BigDecimal(mov[2].toString());
+
+            if ("IN".equals(mov[1].toString())) {
+                BigDecimal unitCost = new BigDecimal(mov[3].toString());
+                state.qty = state.qty.add(mqty);
+                state.value = state.value.add(mqty.multiply(unitCost));
+            } else {
+                BigDecimal avgCost = state.qty.compareTo(BigDecimal.ZERO) > 0
+                    ? state.value.divide(state.qty, 4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+                state.qty = state.qty.subtract(mqty);
+                state.value = state.value.subtract(mqty.multiply(avgCost));
+            }
+        }
+
+        Map<Long, PeriodState> periods = new LinkedHashMap<>();
+        for (Map.Entry<Long, ReplayState> entry : history.entrySet()) {
+            ReplayState state = entry.getValue();
+            BigDecimal beginAvgCost = state.qty.compareTo(BigDecimal.ZERO) > 0
+                ? state.value.divide(state.qty, 4, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+            BigDecimal beginValue = state.qty.multiply(beginAvgCost);
+            periods.put(entry.getKey(), new PeriodState(state.qty, beginAvgCost, beginValue));
+        }
+
+        List<?> periodRows = em.createNativeQuery(
+            "SELECT sm.item_id, sm.direction, sm.qty, sm.unit_cost FROM inv.stock_movement sm " +
+            "WHERE sm.tenant_id = :tenant AND sm.warehouse_id = :whId " +
+            "AND sm.item_id IN (:itemIds) " +
+            "AND sm.movement_date BETWEEN :startDate AND :endDate " +
+            "AND (" + buildValidReferenceFilter("sm") + ") " +
+            "ORDER BY sm.item_id, sm.movement_date, sm.id")
+            .setParameter("tenant", tenant())
+            .setParameter("whId", warehouseId)
+            .setParameter("itemIds", new ArrayList<>(itemIds))
+            .setParameter("startDate", startDate)
+            .setParameter("endDate", endDate)
+            .getResultList();
+
+        for (Object rowObj : periodRows) {
+            Object[] mov = (Object[]) rowObj;
+            PeriodState state = periods.get(longValue(mov[0]));
+            if (state == null) continue;
+            BigDecimal mqty = new BigDecimal(mov[2].toString());
+
+            if ("IN".equals(mov[1].toString())) {
+                BigDecimal unitCost = new BigDecimal(mov[3].toString());
+                BigDecimal addValue = mqty.multiply(unitCost);
+                state.inQty = state.inQty.add(mqty);
+                state.inValue = state.inValue.add(addValue);
+                state.runningQty = state.runningQty.add(mqty);
+                state.runningValue = state.runningValue.add(addValue);
+            } else {
+                BigDecimal avgCost = state.runningQty.compareTo(BigDecimal.ZERO) > 0
+                    ? state.runningValue.divide(state.runningQty, 4, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+                BigDecimal cogs = mqty.multiply(avgCost);
+                state.outQty = state.outQty.add(mqty);
+                state.outValue = state.outValue.add(cogs);
+                state.runningQty = state.runningQty.subtract(mqty);
+                state.runningValue = state.runningValue.subtract(cogs);
+            }
+        }
+
+        List<SnapshotRow> snapshots = new ArrayList<>();
+        for (Map.Entry<Long, PeriodState> entry : periods.entrySet()) {
+            PeriodState state = entry.getValue();
+            BigDecimal endAvgCost = state.runningQty.compareTo(BigDecimal.ZERO) > 0
+                ? state.runningValue.divide(state.runningQty, 4, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+            snapshots.add(new SnapshotRow(entry.getKey(), state,
+                state.runningQty, state.runningValue, endAvgCost));
+        }
+        return snapshots;
+    }
+
+    /** Satu INSERT multi-row per chunk, bukan satu statement per item. */
+    private void batchUpsertSnapshots(List<SnapshotRow> rows, LocalDate startDate, LocalDate endDate,
+                                      Long warehouseId, String period) {
+        if (rows == null || rows.isEmpty()) return;
+
+        StringBuilder sql = new StringBuilder(
+            "INSERT INTO inv.stock_period_snapshot " +
+            "(tenant_id, warehouse_id, item_id, period, period_start, period_end, " +
+            " begin_qty, begin_avg_cost, begin_value, " +
+            " in_qty, in_value, out_qty, out_value, " +
+            " end_qty, end_avg_cost, end_value, cogs, recalculated_at) VALUES ");
+
+        Map<String, Object> params = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            SnapshotRow row = rows.get(i);
+            PeriodState state = row.state;
+            String p = "r" + i + "_";
+            if (i > 0) sql.append(", ");
+            sql.append("(:").append(p).append("tenant, :").append(p).append("whId, :")
+               .append(p).append("itemId, :").append(p).append("period, :")
+               .append(p).append("start, :").append(p).append("end, ")
+               .append(":").append(p).append("beginQty, :").append(p).append("beginAvg, :")
+               .append(p).append("beginValue, ")
+               .append(":").append(p).append("inQty, :").append(p).append("inValue, :")
+               .append(p).append("outQty, :").append(p).append("outValue, ")
+               .append(":").append(p).append("endQty, :").append(p).append("endAvg, :")
+               .append(p).append("endValue, :").append(p).append("cogs, NOW())");
+
+            params.put(p + "tenant", tenant());
+            params.put(p + "whId", warehouseId);
+            params.put(p + "itemId", row.itemId);
+            params.put(p + "period", period);
+            params.put(p + "start", startDate);
+            params.put(p + "end", endDate);
+            params.put(p + "beginQty", state.beginQty);
+            params.put(p + "beginAvg", state.beginAvgCost);
+            params.put(p + "beginValue", state.beginValue);
+            params.put(p + "inQty", state.inQty);
+            params.put(p + "inValue", state.inValue);
+            params.put(p + "outQty", state.outQty);
+            params.put(p + "outValue", state.outValue);
+            params.put(p + "endQty", row.endQty);
+            params.put(p + "endAvg", row.endAvgCost);
+            params.put(p + "endValue", row.endValue);
+            params.put(p + "cogs", state.outValue);
+        }
+
+        sql.append(" ON CONFLICT (tenant_id, warehouse_id, item_id, period) DO UPDATE SET ")
+           .append(" begin_qty=EXCLUDED.begin_qty, begin_avg_cost=EXCLUDED.begin_avg_cost, ")
+           .append(" begin_value=EXCLUDED.begin_value, in_qty=EXCLUDED.in_qty, ")
+           .append(" in_value=EXCLUDED.in_value, out_qty=EXCLUDED.out_qty, ")
+           .append(" out_value=EXCLUDED.out_value, end_qty=EXCLUDED.end_qty, ")
+           .append(" end_avg_cost=EXCLUDED.end_avg_cost, end_value=EXCLUDED.end_value, ")
+           .append(" cogs=EXCLUDED.cogs, recalculated_at=NOW()");
+
+        var query = em.createNativeQuery(sql.toString());
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            query.setParameter(entry.getKey(), entry.getValue());
+        }
+        query.executeUpdate();
     }
 
     private String buildValidReferenceFilter(String alias) {
@@ -590,46 +715,4 @@ public class StockValuationService {
         "     ('GRN','GRN_REVERSAL','GRN_VOID','DO','DO_REVERSAL','DO_VOID')) " +
         ")";
 }
-
-    /** Replay movement VALID sampai tanggal tertentu. */
-    private BigDecimal[] replayUpTo(Long itemId, Long warehouseId, LocalDate upToDate) {
-        List<?> movements = em.createNativeQuery(
-            "SELECT sm.direction, sm.qty, sm.unit_cost FROM inv.stock_movement sm " +
-            "WHERE sm.tenant_id = :tenant AND sm.warehouse_id = :whId AND sm.item_id = :itemId " +
-            "AND sm.movement_date <= :upToDate " +
-            "AND (" + buildValidReferenceFilter("sm") + ") " +
-            "ORDER BY sm.movement_date, sm.id")
-            .setParameter("tenant", tenant())
-            .setParameter("whId", warehouseId)
-            .setParameter("itemId", itemId)
-            .setParameter("upToDate", upToDate)
-            .getResultList();
-
-        BigDecimal qty   = BigDecimal.ZERO;
-        BigDecimal value = BigDecimal.ZERO;
-
-        for (Object rowObj : movements) {
-            Object[] mov = (Object[]) rowObj;
-            String direction = mov[0].toString();
-            BigDecimal mqty = new BigDecimal(mov[1].toString());
-
-            if ("IN".equals(direction)) {
-                BigDecimal unitCost = new BigDecimal(mov[2].toString());
-                qty   = qty.add(mqty);
-                value = value.add(mqty.multiply(unitCost));
-            } else {
-                BigDecimal avgCost = qty.compareTo(BigDecimal.ZERO) > 0
-                    ? value.divide(qty, 4, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
-                qty   = qty.subtract(mqty);
-                value = value.subtract(mqty.multiply(avgCost));
-            }
-        }
-
-        BigDecimal avgCost = qty.compareTo(BigDecimal.ZERO) > 0
-            ? value.divide(qty, 4, RoundingMode.HALF_UP)
-            : BigDecimal.ZERO;
-
-        return new BigDecimal[] { qty, avgCost };
-    }
 }
