@@ -1,6 +1,7 @@
 package id.analisakoe.pur.service;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.context.ContextService;
 import id.analisakoe.inv.service.InventoryService;
 import id.analisakoe.core.service.NumberRangeService;
 import id.analisakoe.pur.entity.GrnDtl;
@@ -8,6 +9,7 @@ import id.analisakoe.pur.entity.GrnHdr;
 import id.analisakoe.pur.entity.PurchaseOrderHdr;
 import id.analisakoe.pur.repository.GrnRepository;
 import id.analisakoe.pur.repository.PurchaseOrderRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,8 @@ import java.util.Map;
 
 @Service
 public class GrnService {
+    @Autowired
+    private ContextService context;
     private final GrnRepository grnRepo;
     private final PurchaseOrderRepository poRepo;
     private final NumberRangeService numberRangeService;
@@ -32,21 +36,31 @@ public class GrnService {
         this.grnRepo = grnRepo; this.poRepo = poRepo;
     }
 
+    private GrnHdr ownedGrn(Long id) {
+        return grnRepo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("GRN tidak ditemukan pada company aktif."));
+    }
+
+    private PurchaseOrderHdr ownedPo(Long id) {
+        return poRepo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("PO tidak ditemukan pada company aktif."));
+    }
+
     @Transactional
     public void createGrn(Long poId, LocalDate date, String remarks, List<LineReq> lines) {
-        PurchaseOrderHdr po = poRepo.findById(poId)
-            .orElseThrow(() -> new BusinessException("PO tidak ditemukan"));
+        PurchaseOrderHdr po = ownedPo(poId);
 			
 		validateQtyAgainstPo(po, null, lines);	
 
         GrnHdr hdr = new GrnHdr();
         hdr.setTenantId(po.getTenantId()); hdr.setCompanyId(po.getCompanyId());
-        hdr.setDocNo(numberRangeService.generate("GRN", "GRN"));
+        hdr.setDocNo(numberRangeService.generate("GRN", "GRN", date, po.getTenantId(), po.getCompanyId()));
         hdr.setDocDate(date); hdr.setPoId(poId); hdr.setRemarks(remarks);
         hdr.setStatus("DRAFT");
 
         for (var l : lines) {
-            if (l.qtyReceived().compareTo(BigDecimal.ZERO) <= 0) continue;
+            if (l.qtyReceived() == null || l.qtyReceived().compareTo(BigDecimal.ZERO) <= 0)
+                throw new BusinessException("Qty terima harus lebih dari nol untuk item " + l.itemId());
             GrnDtl d = new GrnDtl();
             d.setItemId(l.itemId()); d.setUomId(l.uomId()); d.setQtyReceived(l.qtyReceived());
             hdr.addDetail(d);
@@ -54,8 +68,7 @@ public class GrnService {
 		
 		// ===== V28: Guard Direct PO =====
 if (hdr.getPoId() != null) {
-    var poCheck = poRepo.findById(hdr.getPoId())
-        .orElseThrow(() -> new IllegalArgumentException("PO tidak ditemukan"));
+    var poCheck = ownedPo(hdr.getPoId());
 
     if (!"CONFIRMED".equals(poCheck.getStatus())) {
         throw new IllegalStateException(
@@ -76,12 +89,13 @@ if (hdr.getPoId() != null) {
 
     @Transactional
     public void confirmGrn(Long id) {
-        GrnHdr hdr = grnRepo.findById(id).orElseThrow(() -> new BusinessException("GRN tidak ditemukan"));
+        GrnHdr hdr = ownedGrn(id);
         if (!"DRAFT".equals(hdr.getStatus())) throw new BusinessException("Hanya GRN berstatus DRAFT yang bisa di-Confirm.");
 		
 		// BARU: validasi final sebelum stok bertambah
         if (hdr.getPoId() != null) {
-            PurchaseOrderHdr po = poRepo.findById(hdr.getPoId()).orElse(null);
+            PurchaseOrderHdr po = poRepo.findByIdAndTenantIdAndCompanyId(
+                hdr.getPoId(), hdr.getTenantId(), hdr.getCompanyId()).orElse(null);
             if (po != null) {
                 List<LineReq> current = new ArrayList<>();
                 for (var d : hdr.getDetails()) {
@@ -108,8 +122,7 @@ if (hdr.getPoId() != null) {
 
     @Transactional
     public void unconfirmGrn(Long id) {
-        GrnHdr hdr = grnRepo.findById(id)
-            .orElseThrow(() -> new BusinessException("GRN tidak ditemukan"));
+        GrnHdr hdr = ownedGrn(id);
 
         if (!"CONFIRMED".equals(hdr.getStatus())) {
             throw new BusinessException(
@@ -142,7 +155,7 @@ if (hdr.getPoId() != null) {
 
     @Transactional
     public void voidGrn(Long id) {
-        GrnHdr hdr = grnRepo.findById(id).orElseThrow(() -> new BusinessException("GRN tidak ditemukan"));
+        GrnHdr hdr = ownedGrn(id);
         if ("CONFIRMED".equals(hdr.getStatus())) {
             throw new BusinessException("GRN sudah CONFIRMED. Lakukan Unconfirm terlebih dahulu sebelum Void.");
         }
@@ -152,8 +165,7 @@ if (hdr.getPoId() != null) {
 	
 	        @Transactional
     public void updateQty(Long grnId, List<LineQty> lines) {
-        GrnHdr hdr = grnRepo.findById(grnId)
-            .orElseThrow(() -> new BusinessException("GRN tidak ditemukan"));
+        GrnHdr hdr = ownedGrn(grnId);
         if (!"DRAFT".equals(hdr.getStatus())) {
             throw new BusinessException("Hanya GRN berstatus DRAFT yang bisa diubah.");
         }
@@ -178,8 +190,7 @@ if (hdr.getPoId() != null) {
         }
 
         // Validasi terhadap PO
-        PurchaseOrderHdr po = poRepo.findById(hdr.getPoId())
-            .orElseThrow(() -> new BusinessException("PO tidak ditemukan"));
+        PurchaseOrderHdr po = ownedPo(hdr.getPoId());
         validateQtyAgainstPo(po, grnId, proposed);
 
         // Apply
@@ -208,9 +219,10 @@ if (hdr.getPoId() != null) {
 
         // 2. Qty dari GRN lain (non-VOID, selain GRN yang sedang diedit)
         Map<Long, BigDecimal> otherQty = new HashMap<>();
-        for (GrnHdr other : grnRepo.findByPoId(po.getId())) {
+        for (GrnHdr other : grnRepo.findByTenantIdAndCompanyIdAndPoId(
+                po.getTenantId(), po.getCompanyId(), po.getId())) {
             if (excludeGrnId != null && excludeGrnId.equals(other.getId())) continue;
-            if ("VOID".equals(other.getStatus())) continue;
+            if ("VOID".equals(other.getStatus()) || "DRAFT".equals(other.getStatus())) continue;
             for (var d : other.getDetails()) {
                 if (d.getQtyReceived() != null) {
                     otherQty.merge(d.getItemId(), d.getQtyReceived(), BigDecimal::add);

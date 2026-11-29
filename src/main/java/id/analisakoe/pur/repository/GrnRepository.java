@@ -12,4 +12,5 @@ public interface GrnRepository extends JpaRepository<GrnHdr, Long> {
     Optional<GrnHdr> findByIdAndTenantIdAndCompanyId(Long id, Long tenantId, Long companyId);
 
     List<GrnHdr> findByPoId(Long poId);
+    List<GrnHdr> findByTenantIdAndCompanyIdAndPoId(Long tenantId, Long companyId, Long poId);
 }

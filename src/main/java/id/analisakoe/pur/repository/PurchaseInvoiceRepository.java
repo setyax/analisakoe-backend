@@ -12,4 +12,6 @@ public interface PurchaseInvoiceRepository extends JpaRepository<PurchaseInvoice
     Page<PurchaseInvoiceHdr> findByTenantIdAndCompanyIdOrderByIdDesc(Long tenantId, Long companyId, Pageable pageable);
     Optional<PurchaseInvoiceHdr> findByIdAndTenantIdAndCompanyId(Long id, Long tenantId, Long companyId);
     List<PurchaseInvoiceHdr> findByGrnIdAndStatusNot(Long grnId, String status);
+    List<PurchaseInvoiceHdr> findByTenantIdAndCompanyIdAndGrnIdAndStatusNot(
+            Long tenantId, Long companyId, Long grnId, String status);
 }

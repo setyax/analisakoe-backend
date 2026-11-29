@@ -240,8 +240,8 @@ public class UiPurchaseReturnController {
 
                 em.createNativeQuery(
                     "UPDATE inv.stock_balance SET qty = qty - :qty " +
-                    "WHERE item_id = :itemId AND warehouse_id = :whId")
-                  .setParameter("qty", qty)
+                    "WHERE tenant_id = :tenantId AND item_id = :itemId AND warehouse_id = :whId")
+                  .setParameter("qty", qty).setParameter("tenantId", context.tenantId())
                   .setParameter("itemId", itemId)
                   .setParameter("whId", whId)
                   .executeUpdate();
@@ -276,10 +276,13 @@ public class UiPurchaseReturnController {
 
             // Cek status
             Object status = em.createNativeQuery(
-                    "SELECT status FROM pur.purchase_return_hdr WHERE id = :id AND company_id = :compId")
-                    .setParameter("id", id).setParameter("compId", compId).getSingleResult();
-            if (!"DRAFT".equals(status) && !"POSTED".equals(status)) {
-                throw new Exception("Status tidak valid untuk dihapus.");
+                    "SELECT status FROM pur.purchase_return_hdr WHERE id = :id "
+                    + "AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", id).setParameter("tenantId", context.tenantId())
+                    .setParameter("compId", compId).getSingleResult();
+            if (!"DRAFT".equals(String.valueOf(status))) {
+                throw new Exception("Hanya retur berstatus DRAFT yang bisa dihapus. " +
+                    "Untuk retur POSTED, lakukan reversal stok dan jurnal terlebih dahulu.");
             }
 
             // Hapus detail dulu
@@ -289,8 +292,10 @@ public class UiPurchaseReturnController {
 
             // Hapus header
             em.createNativeQuery(
-                "DELETE FROM pur.purchase_return_hdr WHERE id = :id AND company_id = :compId")
-              .setParameter("id", id).setParameter("compId", compId).executeUpdate();
+                "DELETE FROM pur.purchase_return_hdr WHERE id = :id "
+                + "AND tenant_id = :tenantId AND company_id = :compId")
+              .setParameter("id", id).setParameter("tenantId", context.tenantId())
+              .setParameter("compId", compId).executeUpdate();
 
             ra.addFlashAttribute("success", "Purchase Return berhasil dihapus.");
         } catch (Exception e) {
@@ -376,24 +381,39 @@ public class UiPurchaseReturnController {
         Long compId = context.companyId();
 
         try {
+            Object currentStatus = em.createNativeQuery(
+                    "SELECT status FROM pur.purchase_return_hdr WHERE id = :id "
+                    + "AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", context.tenantId())
+                .setParameter("compId", compId).getSingleResult();
+            if (!"DRAFT".equals(String.valueOf(currentStatus)))
+                throw new Exception("Hanya retur berstatus DRAFT yang bisa diubah.");
+            if (itemIds.size() != qtys.size() || itemIds.size() != prices.size())
+                throw new Exception("Jumlah item, qty, dan harga tidak cocok.");
+
             // Hitung total
             BigDecimal totalAmount = BigDecimal.ZERO;
             for (int i = 0; i < itemIds.size(); i++) {
                 if (itemIds.get(i) == null) continue;
                 if (qtys.get(i) == null || prices.get(i) == null) continue;
-                if (qtys.get(i).compareTo(BigDecimal.ZERO) <= 0) continue;
+                if (qtys.get(i).compareTo(BigDecimal.ZERO) <= 0)
+                    throw new Exception("Qty retur harus lebih dari nol.");
+                if (prices.get(i).signum() < 0)
+                    throw new Exception("Harga retur tidak boleh negatif.");
                 totalAmount = totalAmount.add(qtys.get(i).multiply(prices.get(i)));
             }
 
             // Update header
             em.createNativeQuery(
                 "UPDATE pur.purchase_return_hdr SET doc_date = :docDate, supplier_id = :supplierId, " +
-                "total_amount = :totalAmount, remarks = :remarks WHERE id = :id AND company_id = :compId")
+                "total_amount = :totalAmount, remarks = :remarks WHERE id = :id "
+                + "AND tenant_id = :tenantId AND company_id = :compId")
               .setParameter("docDate", docDate)
               .setParameter("supplierId", supplierId)
               .setParameter("totalAmount", totalAmount)
               .setParameter("remarks", remarks)
               .setParameter("id", id)
+              .setParameter("tenantId", context.tenantId())
               .setParameter("compId", compId)
               .executeUpdate();
 

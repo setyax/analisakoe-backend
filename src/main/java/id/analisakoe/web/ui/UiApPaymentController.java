@@ -270,8 +270,11 @@ public class UiApPaymentController {
                 if (payAmt == null || payAmt.compareTo(BigDecimal.ZERO) <= 0) continue;
 
                 Object[] inv = (Object[]) em.createNativeQuery(
-                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM pur.purchase_invoice_hdr WHERE id = :id")
-                    .setParameter("id", invId).getSingleResult();
+                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM pur.purchase_invoice_hdr "
+                    + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId "
+                    + "AND supplier_id = :supplierId AND status IN ('POSTED','PARTIAL')")
+                    .setParameter("id", invId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .setParameter("supplierId", supplierId).getSingleResult();
                 BigDecimal total = new BigDecimal(inv[0].toString());
                 BigDecimal paid = new BigDecimal(inv[1].toString());
                 BigDecimal outstanding = total.subtract(paid);
@@ -288,8 +291,10 @@ public class UiApPaymentController {
                 BigDecimal newPaid = paid.add(payAmt);
                 String newStatus = newPaid.compareTo(total) >= 0 ? "PAID" : "PARTIAL";
                 em.createNativeQuery(
-                    "UPDATE pur.purchase_invoice_hdr SET paid_amount = :paid, status = :status WHERE id = :id")
+                    "UPDATE pur.purchase_invoice_hdr SET paid_amount = :paid, status = :status "
+                    + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                     .setParameter("paid", newPaid).setParameter("status", newStatus).setParameter("id", invId)
+                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
                     .executeUpdate();
             }
 
@@ -331,8 +336,10 @@ public class UiApPaymentController {
     public String voidPayment(@PathVariable Long id, RedirectAttributes ra) {
         try {
             Object[] trx = (Object[]) em.createNativeQuery(
-                "SELECT doc_no, status, tenant_id, company_id FROM fin.cash_bank_trx WHERE id = :id AND trx_type = 'OUT'")
-                .setParameter("id", id).getSingleResult();
+                "SELECT doc_no, status, tenant_id, company_id FROM fin.cash_bank_trx "
+                + "WHERE id = :id AND trx_type = 'OUT' AND tenant_id = :ctxTenant AND company_id = :ctxCompany")
+                .setParameter("id", id).setParameter("ctxTenant", context.tenantId())
+                .setParameter("ctxCompany", context.companyId()).getSingleResult();
             String docNo = trx[0].toString();
             String status = trx[1].toString();
             final Long tenantId = ((Number) trx[2]).longValue();
@@ -352,8 +359,10 @@ public class UiApPaymentController {
                 BigDecimal allocAmt = new BigDecimal(alloc[1].toString());
 
                 List<?> invCheck = em.createNativeQuery(
-                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM pur.purchase_invoice_hdr WHERE id = :id")
-                    .setParameter("id", invId).getResultList();
+                    "SELECT total_amount, COALESCE(paid_amount, 0) FROM pur.purchase_invoice_hdr "
+                    + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", invId).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getResultList();
 
                 if (invCheck.isEmpty()) {
                     System.out.println("[voidPayment] Invoice ID " + invId + " sudah dihapus, skip reverse");
@@ -369,8 +378,10 @@ public class UiApPaymentController {
                 String newStatus = newPaid.compareTo(BigDecimal.ZERO) == 0 ? "POSTED" : "PARTIAL";
 
                 em.createNativeQuery(
-                    "UPDATE pur.purchase_invoice_hdr SET paid_amount = :paid, status = :status WHERE id = :id")
+                    "UPDATE pur.purchase_invoice_hdr SET paid_amount = :paid, status = :status "
+                    + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                     .setParameter("paid", newPaid).setParameter("status", newStatus).setParameter("id", invId)
+                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
                     .executeUpdate();
 
                 reversed++;
@@ -379,8 +390,10 @@ public class UiApPaymentController {
             Object[] jvInfo = null;
             try {
                 jvInfo = (Object[]) em.createNativeQuery(
-                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'AP_PAYMENT' AND ref_id = :cashId AND status = 'POSTED'")
-                    .setParameter("cashId", id).getSingleResult();
+                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'AP_PAYMENT' AND ref_id = :cashId "
+                    + "AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("cashId", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .getSingleResult();
             } catch (Exception ignore) { }
 
             if (jvInfo != null) {
@@ -411,8 +424,10 @@ public class UiApPaymentController {
                 }
             }
 
-            em.createNativeQuery("UPDATE fin.cash_bank_trx SET status = 'VOID' WHERE id = :id")
-                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery("UPDATE fin.cash_bank_trx SET status = 'VOID' WHERE id = :id "
+                + "AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
 
             String msg = "Payment " + docNo + " berhasil di-VOID. " + reversed + " invoice di-reverse.";
             if (skipped > 0) msg += " (" + skipped + " invoice sudah dihapus, di-skip)";

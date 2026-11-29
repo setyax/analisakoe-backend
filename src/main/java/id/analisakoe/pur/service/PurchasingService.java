@@ -122,6 +122,14 @@ public class PurchasingService {
     @Transactional
     public PurchaseOrderHdr createPo(LocalDate date, Long supplierId, Long prId, String remarks,
                                   String currency, String taxType, List<LineReq> lines) {
+    if (supplierId == null) throw new BusinessException("Supplier wajib diisi.");
+    if (lines == null || lines.isEmpty()) throw new BusinessException("PO wajib memiliki minimal 1 baris item.");
+    for (LineReq l : lines) {
+        if (l == null || l.itemId() == null || l.qty() == null || l.qty().signum() <= 0)
+            throw new BusinessException("Setiap baris PO harus memiliki item dan qty lebih dari nol.");
+        if (l.price() != null && l.price().signum() < 0)
+            throw new BusinessException("Harga tidak boleh negatif.");
+    }
     PurchaseOrderHdr hdr = new PurchaseOrderHdr();
     hdr.setDocNo(numberRangeService.generate("PO", "PO"));
     hdr.setDocDate(date);

@@ -35,6 +35,12 @@ public class UiPurchaseInvoiceController {
     private ContextService context;
 
     @Autowired
+    private id.analisakoe.core.service.NumberRangeService numberRangeService;
+
+    @Autowired
+    private id.analisakoe.fin.service.JournalService journalService;
+
+    @Autowired
     private id.analisakoe.core.service.NotificationService notificationService;
 
     private void notif(SessionUser user, String type, String title, String message, String link) {
@@ -158,7 +164,10 @@ public class UiPurchaseInvoiceController {
             Object[] grn = (Object[]) em.createNativeQuery(
                 "SELECT g.tenant_id, g.company_id, po.supplier_id, g.status, po.tax_type " +
                 "FROM pur.grn_hdr g JOIN pur.purchase_order_hdr po ON po.id = g.po_id " +
-                "WHERE g.id = :id").setParameter("id", grnId).getSingleResult();
+                "WHERE g.id = :id AND g.tenant_id = :tenant AND g.company_id = :company")
+                .setParameter("id", grnId)
+                .setParameter("tenant", context.tenantId()).setParameter("company", context.companyId())
+                .getSingleResult();
 
             Long tenantId   = ((Number) grn[0]).longValue();
             Long companyId  = grn[1] == null ? null : ((Number) grn[1]).longValue();
@@ -171,17 +180,14 @@ public class UiPurchaseInvoiceController {
             if (supplierId == null) throw new IllegalStateException("PO belum punya supplier_id.");
 
             Long existing = ((Number) em.createNativeQuery(
-                "SELECT COUNT(*) FROM pur.purchase_invoice_hdr WHERE grn_id = :g AND status <> 'VOID'")
-                .setParameter("g", grnId).getSingleResult()).longValue();
+                "SELECT COUNT(*) FROM pur.purchase_invoice_hdr WHERE grn_id = :g " +
+                "AND status <> 'VOID' AND tenant_id = :tenant AND company_id = :company")
+                .setParameter("g", grnId).setParameter("tenant", context.tenantId())
+                .setParameter("company", context.companyId()).getSingleResult()).longValue();
             if (existing > 0) throw new IllegalStateException("GRN ini sudah ditagih.");
 
-            String period = invoiceDate.toString().substring(0, 7).replace("-", "/");
-            Long seq = ((Number) em.createNativeQuery(
-                "SELECT COALESCE(MAX(CAST(SPLIT_PART(doc_no,'/',4) AS INTEGER)),0)+1 " +
-                "FROM pur.purchase_invoice_hdr WHERE company_id = :c AND doc_no LIKE :p")
-                .setParameter("c", companyId).setParameter("p", "INV/" + period + "/%")
-                .getSingleResult()).longValue();
-            String docNo = String.format("INV/%s/%04d", period, seq);
+            String docNo = numberRangeService.generate("PURCHASE_INVOICE", "INV",
+                invoiceDate, tenantId, companyId);
 
                         List<Object[]> grnDetails = em.createNativeQuery(
                 "SELECT gd.item_id, gd.qty_received, " +
@@ -190,14 +196,37 @@ public class UiPurchaseInvoiceController {
                 "gd.uom_id " +
                 "FROM pur.grn_dtl gd " +
                 "JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
-                "WHERE gd.header_id = :grn").setParameter("grn", grnId).getResultList();
+                "WHERE gd.header_id = :grn AND gh.tenant_id = :tenant AND gh.company_id = :company")
+                .setParameter("grn", grnId).setParameter("tenant", tenantId).setParameter("company", companyId)
+                .getResultList();
 
             BigDecimal grandTotal = BigDecimal.ZERO;
             BigDecimal totalTax = BigDecimal.ZERO;
+            final BigDecimal priceTolerance = new BigDecimal("0.02"); // 2%
 
             for (Object[] d : grnDetails) {
                 BigDecimal qty = new BigDecimal(d[1].toString());
                 BigDecimal price = new BigDecimal(d[2].toString());
+
+                // 3-WAY MATCH (harga): harga invoice tidak boleh melebihi harga PO + toleransi.
+                Object poRaw = em.createNativeQuery(
+                        "SELECT MAX(pod.price) FROM pur.purchase_order_dtl pod " +
+                        "JOIN pur.purchase_order_hdr poh ON poh.id = pod.header_id " +
+                        "WHERE poh.id = (SELECT po_id FROM pur.grn_hdr WHERE id = :grnId " +
+                        "AND tenant_id = :tenant AND company_id = :company) AND pod.item_id = :itemId")
+                    .setParameter("grnId", grnId).setParameter("tenant", tenantId)
+                    .setParameter("company", companyId).setParameter("itemId", ((Number) d[0]).longValue())
+                    .getSingleResult();
+                if (poRaw != null && new BigDecimal(poRaw.toString()).signum() > 0) {
+                    BigDecimal poPrice = new BigDecimal(poRaw.toString());
+                    BigDecimal maxPrice = poPrice.multiply(BigDecimal.ONE.add(priceTolerance));
+                    if (price.compareTo(maxPrice) > 0) {
+                        throw new RuntimeException(
+                            "❌ PRICE MISMATCH: Item ID " + d[0] + " harga invoice (" + price +
+                            ") melebihi harga PO (" + poPrice + ") + toleransi 2%.");
+                    }
+                }
+
                 BigDecimal subtotal = qty.multiply(price);
                 BigDecimal total = subtotal;
 
@@ -216,13 +245,18 @@ public class UiPurchaseInvoiceController {
             // 3-WAY MATCH: Cek Total Qty Invoice ≤ Qty GRN untuk PO yang sama
             // ============================================================
             Long poId = ((Number) em.createNativeQuery(
-                "SELECT po_id FROM pur.grn_hdr WHERE id = :grnId")
-                .setParameter("grnId", grnId).getSingleResult()).longValue();
+                "SELECT po_id FROM pur.grn_hdr WHERE id = :grnId "
+                + "AND tenant_id = :tenant AND company_id = :company")
+                .setParameter("grnId", grnId).setParameter("tenant", tenantId)
+                .setParameter("company", companyId).getSingleResult()).longValue();
 
             // Ambil semua item dari GRN ini
             List<Object[]> grnItems = em.createNativeQuery(
-                "SELECT gd.item_id, gd.qty_received FROM pur.grn_dtl gd WHERE gd.header_id = :grnId")
-                .setParameter("grnId", grnId).getResultList();
+                "SELECT gd.item_id, gd.qty_received FROM pur.grn_dtl gd "
+                + "JOIN pur.grn_hdr gh ON gh.id = gd.header_id "
+                + "WHERE gd.header_id = :grnId AND gh.tenant_id = :tenant AND gh.company_id = :company")
+                .setParameter("grnId", grnId).setParameter("tenant", tenantId)
+                .setParameter("company", companyId).getResultList();
 
             for (Object[] gi : grnItems) {
                 Long itemId = ((Number) gi[0]).longValue();
@@ -243,8 +277,10 @@ public class UiPurchaseInvoiceController {
                     "JOIN pur.purchase_invoice_hdr pih ON pih.id = pid.header_id " +
                     "JOIN pur.grn_hdr gh ON gh.id = pih.grn_id " +
                     "WHERE gh.po_id = :poId AND pid.item_id = :itemId " +
+                    "AND pih.tenant_id = :tenant AND pih.company_id = :company " +
                     "AND pih.grn_id <> :grnId AND UPPER(TRIM(pih.status)) <> 'VOID'")
                     .setParameter("poId", poId).setParameter("itemId", itemId).setParameter("grnId", grnId)
+                    .setParameter("tenant", tenantId).setParameter("company", companyId)
                     .getSingleResult();
                 if (otherInvList != null) {
                     invQtyOther = new BigDecimal(otherInvList.toString());
@@ -609,7 +645,8 @@ public class UiPurchaseInvoiceController {
         try {
             // 1. Cek status invoice
             List<?> statusList = em.createNativeQuery(
-                "SELECT status, paid_amount, doc_no, tenant_id, company_id FROM pur.purchase_invoice_hdr "
+                "SELECT status, paid_amount, doc_no, tenant_id, company_id, invoice_date, total_amount " +
+                "FROM pur.purchase_invoice_hdr "
                 + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
@@ -625,6 +662,11 @@ public class UiPurchaseInvoiceController {
             String docNo = row[2] != null ? row[2].toString() : "?";
             final Long tenantId = ((Number) row[3]).longValue();
             final Long compId = ((Number) row[4]).longValue();
+            LocalDate docDate = row[5] instanceof LocalDate ? (LocalDate) row[5]
+                : row[5] instanceof java.sql.Timestamp ? ((java.sql.Timestamp) row[5]).toLocalDateTime().toLocalDate()
+                : row[5] instanceof java.sql.Date ? ((java.sql.Date) row[5]).toLocalDate()
+                : LocalDate.parse(row[5].toString().substring(0, 10));
+            BigDecimal total = new BigDecimal(row[6] == null ? "0" : row[6].toString());
 
             // 2. VALIDASI: PAID / PARTIAL tidak bisa void
             if ("PAID".equals(status)) {
@@ -669,43 +711,27 @@ public class UiPurchaseInvoiceController {
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
                 .executeUpdate();
 
-            // 6. Reverse jurnal PURCHASE
-            try {
-                Object[] jvInfo = (Object[]) em.createNativeQuery(
-                    "SELECT id FROM fin.journal_hdr WHERE ref_type = 'PURCHASE_INVOICE' AND ref_id = :id AND status = 'POSTED' "
-                    + "AND tenant_id = :tenantId AND company_id = :compId")
-                    .setParameter("id", id)
-                    .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
-                    .getSingleResult();
+            // 6. Reverse jurnal PURCHASE via service (tanggal dokumen asal, tanpa silent catch)
+            Long postedJournals = ((Number) em.createNativeQuery(
+                    "SELECT COUNT(*) FROM fin.journal_hdr WHERE ref_type = 'PURCHASE_INVOICE' AND ref_id = :id "
+                    + "AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .getSingleResult()).longValue();
 
-                Long origJvId = ((Number) jvInfo[0]).longValue();
-                List<Object[]> jvLines = em.createNativeQuery(
-                    "SELECT account_id, debit, credit FROM fin.journal_dtl WHERE header_id = :hdr")
-                    .setParameter("hdr", origJvId).getResultList();
-
-                String revDocNo = "REV-VOID-PI-" + id;
-                Long revJvId = ((Number) em.createNativeQuery(
-                    "INSERT INTO fin.journal_hdr " +
-                    "(tenant_id, company_id, doc_no, doc_date, journal_type, remarks, status, ref_type, ref_id) " +
-                    "VALUES (:tenantId, :compId, :docNo, CURRENT_DATE, 'VOID_PURCHASE', :remarks, 'POSTED', 'PURCHASE_INVOICE_VOID', :id) RETURNING id")
-                    .setParameter("tenantId", tenantId).setParameter("compId", compId)
-                    .setParameter("docNo", revDocNo)
-                    .setParameter("remarks", "Void journal for PI " + docNo)
-                    .setParameter("id", id)
-                    .getSingleResult()).longValue();
-
-                for (Object[] line : jvLines) {
-                    Long accId = ((Number) line[0]).longValue();
-                    BigDecimal dr = new BigDecimal(line[1].toString());
-                    BigDecimal cr = new BigDecimal(line[2].toString());
-                    em.createNativeQuery(
-                        "INSERT INTO fin.journal_dtl (header_id, account_id, debit, credit, description) " +
-                        "VALUES (:hdr, :acc, :dr, :cr, :desc)")
-                        .setParameter("hdr", revJvId).setParameter("acc", accId)
-                        .setParameter("dr", cr).setParameter("cr", dr)
-                        .setParameter("desc", "Reversal void PI " + docNo).executeUpdate();
-                }
-            } catch (Exception ignore) { }
+            if (postedJournals > 0 && total.signum() > 0) {
+                journalService.createJournal(tenantId, compId, docDate, "VOID_PURCHASE",
+                    "Void Purchase Invoice " + docNo, "PURCHASE_INVOICE_VOID", id, List.of(
+                        new id.analisakoe.fin.service.JournalService.JournalLine(
+                            "2101", total, BigDecimal.ZERO, "Hutang Usaha (Reversal Void)"),
+                        new id.analisakoe.fin.service.JournalService.JournalLine(
+                            "2105", BigDecimal.ZERO, total, "GR/IR Clearing (Reversal Void)")
+                    ));
+                em.createNativeQuery(
+                        "UPDATE fin.journal_hdr SET status = 'REVERSED' WHERE ref_type = 'PURCHASE_INVOICE' "
+                        + "AND ref_id = :id AND status = 'POSTED' AND tenant_id = :tenantId AND company_id = :compId")
+                    .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId)
+                    .executeUpdate();
+            }
 
             ra.addFlashAttribute("success", "Purchase Invoice " + docNo + " berhasil di-VOID.");
         } catch (Exception e) {

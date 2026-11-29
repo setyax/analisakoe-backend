@@ -1961,13 +1961,32 @@ public String newDirectPo(HttpSession session, Model model) {
     }
     model.addAttribute("suppliers", suppliers);
 
+    // Item list untuk line PO (wajib minimal 1 baris)
+    List<Map<String, Object>> items = new ArrayList<>();
+    for (Object[] r : (List<Object[]>) em.createNativeQuery(
+            "SELECT id, code, name, base_uom_id FROM md.item " +
+            "WHERE tenant_id = :tenantId AND company_id = :companyId "
+            + "AND status = 'ACTIVE' AND deleted_at IS NULL ORDER BY name")
+            .setParameter("tenantId", context.tenantId())
+            .setParameter("companyId", context.companyId())
+            .getResultList()) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", r[0]); m.put("code", r[1]); m.put("name", r[2]);
+        m.put("uomId", r[3]);
+        items.add(m);
+    }
+    model.addAttribute("items", items);
+
     return "ui/purchasing/po_form_direct";
 }
 
 @PostMapping("/po/create-direct")
 public String createDirectPo(@RequestParam Long supplierId,
                               @RequestParam(required = false) String docDate,
-                              @RequestParam java.math.BigDecimal totalAmount,
+                              @RequestParam("itemIds") List<Long> itemIds,
+                              @RequestParam("qtys") List<java.math.BigDecimal> qtys,
+                              @RequestParam("prices") List<java.math.BigDecimal> prices,
+                              @RequestParam(value = "uomIds", required = false) List<Long> uomIds,
                               @RequestParam(defaultValue = "IDR") String currency,
                               @RequestParam(defaultValue = "NO_TAX") String taxType,
                               @RequestParam(required = false) String remarks,
@@ -1983,9 +2002,31 @@ public String createDirectPo(@RequestParam Long supplierId,
         LocalDate dt = (docDate != null && !docDate.isBlank())
             ? LocalDate.parse(docDate) : LocalDate.now();
 
+        if (itemIds == null || itemIds.isEmpty() || qtys == null || prices == null
+                || itemIds.size() != qtys.size() || itemIds.size() != prices.size()) {
+            throw new IllegalArgumentException("Direct PO wajib memiliki minimal 1 baris item yang lengkap.");
+        }
+        if (uomIds != null && uomIds.size() != itemIds.size())
+            throw new IllegalArgumentException("Jumlah UOM tidak cocok dengan jumlah item.");
+
+        List<id.analisakoe.pur.service.PurchasingService.LineReq> poLines = new ArrayList<>();
+        java.math.BigDecimal computedTotal = java.math.BigDecimal.ZERO;
+        for (int i = 0; i < itemIds.size(); i++) {
+            java.math.BigDecimal qty = qtys.get(i);
+            java.math.BigDecimal price = prices.get(i);
+            if (itemIds.get(i) == null || qty == null || qty.signum() <= 0
+                    || price == null || price.signum() <= 0) {
+                throw new IllegalArgumentException("Qty dan harga harus lebih dari nol pada setiap baris item.");
+            }
+            computedTotal = computedTotal.add(qty.multiply(price));
+            poLines.add(new id.analisakoe.pur.service.PurchasingService.LineReq(
+                itemIds.get(i), uomIds != null ? uomIds.get(i) : null,
+                qty, price, remarks, dt, null));
+        }
+
         var po = purchasingService.createDirectPo(
-            dt, supplierId, totalAmount, remarks, currency, taxType,
-            isNewSupplier, bypassReason, java.util.List.of()   // lines kosong dulu
+            dt, supplierId, computedTotal, remarks, currency, taxType,
+            isNewSupplier, bypassReason, poLines
         );
         ra.addFlashAttribute("success", "Direct PO berhasil dibuat: " + po.getDocNo());
         return "redirect:/ui/purchasing/po";

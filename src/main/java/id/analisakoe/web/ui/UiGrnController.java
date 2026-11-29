@@ -249,22 +249,24 @@ public class UiGrnController {
                 "JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
                 "LEFT JOIN pur.purchase_order_dtl pod " +
                 "  ON pod.header_id = gh.po_id AND pod.item_id = gd.item_id " +
-                "WHERE gd.header_id = :id").setParameter("id", id).getResultList();
+                "WHERE gd.header_id = :id AND gh.tenant_id = :tenantId AND gh.company_id = :compId")
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+                .getResultList();
 
             if (details.isEmpty()) {
                 ra.addFlashAttribute("error", "GRN tidak memiliki detail item.");
                 return;
             }
 
-            // === 3. Panggil service untuk update status GRN jadi CONFIRMED ===
-            service.confirmGrn(id);
+            // Status GRN di-update setelah seluruh validasi over-receive lolos.
 			
 			            // ============================================================
             // 3-WAY MATCH: Cek Total Qty GRN ≤ Qty PO per item
             // ============================================================
             for (Object[] d : details) {
                 Long itemId = ((Number) d[0]).longValue();
-                BigDecimal qtyReceived = new BigDecimal(d[1].toString());
+                BigDecimal qtyReceived = new BigDecimal(d[2].toString());
 
                 // Ambil PO ID dari GRN header
                 Long poId = ((Number) em.createNativeQuery(
@@ -287,8 +289,10 @@ public class UiGrnController {
                     "SELECT COALESCE(SUM(gd.qty_received), 0) FROM pur.grn_dtl gd " +
                     "JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
                     "WHERE gh.po_id = :poId AND gd.item_id = :itemId " +
-                    "AND gh.id <> :currentGrnId AND UPPER(TRIM(gh.status)) NOT IN ('VOID', 'DRAFT')")
+                    "AND gh.id <> :currentGrnId AND UPPER(TRIM(gh.status)) NOT IN ('VOID', 'DRAFT') " +
+                    "AND gh.tenant_id = :tenantId AND gh.company_id = :compId")
                     .setParameter("poId", poId).setParameter("itemId", itemId).setParameter("currentGrnId", id)
+                    .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
                     .getSingleResult();
                 if (otherGrnList != null) {
                     grnQtyOther = new BigDecimal(otherGrnList.toString());
@@ -302,6 +306,10 @@ public class UiGrnController {
                         "Sudah diterima sebelumnya: " + grnQtyOther + ", GRN ini: " + qtyReceived + ".");
                 }
             }
+
+            // === 3. Update status GRN setelah validasi lolos ===
+            service.confirmGrn(id);
+
             // ============================================================
 
             // === 4. Proses Inventory (Stock IN) + Hitung Total Value ===
@@ -518,7 +526,10 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
                 "JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
                 "LEFT JOIN pur.purchase_order_dtl pod " +
                 "  ON pod.header_id = gh.po_id AND pod.item_id = gd.item_id " +
-                "WHERE gd.header_id = :id").setParameter("id", id).getResultList();
+                "WHERE gd.header_id = :id AND gh.tenant_id = :tenantId AND gh.company_id = :compId")
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+                .getResultList();
 
             BigDecimal totalValue = BigDecimal.ZERO;
             for (Object[] d : details) {

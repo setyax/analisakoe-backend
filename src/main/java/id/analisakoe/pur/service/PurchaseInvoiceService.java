@@ -37,20 +37,24 @@ public class PurchaseInvoiceService {
 
     @Transactional
     public void createFromGrn(Long grnId, String supplierInvoiceNo, LocalDate invDate, LocalDate dueDate, String remarks) {
-        GrnHdr grn = grnRepo.findById(grnId).orElseThrow(() -> new BusinessException("GRN tidak ditemukan"));
+        GrnHdr grn = grnRepo.findByIdAndTenantIdAndCompanyId(grnId, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("GRN tidak ditemukan pada company aktif."));
         
         // Cek apakah GRN sudah memiliki Invoice aktif
-        List<PurchaseInvoiceHdr> existing = invRepo.findByGrnIdAndStatusNot(grnId, "VOID");
+        List<PurchaseInvoiceHdr> existing = invRepo.findByTenantIdAndCompanyIdAndGrnIdAndStatusNot(
+            context.tenantId(), context.companyId(), grnId, "VOID");
         if (!existing.isEmpty()) {
             throw new BusinessException("GRN ini sudah ditagih. Silakan Void Invoice sebelumnya jika ingin membuat ulang.");
         }
         
         // Ambil PO untuk mendapatkan harga
-        PurchaseOrderHdr po = poRepo.findById(grn.getPoId()).orElse(null);
+        PurchaseOrderHdr po = poRepo.findByIdAndTenantIdAndCompanyId(
+            grn.getPoId(), grn.getTenantId(), grn.getCompanyId()).orElse(null);
 
         PurchaseInvoiceHdr hdr = new PurchaseInvoiceHdr();
         hdr.setTenantId(context.tenantId()); hdr.setCompanyId(context.companyId());
-        hdr.setDocNo("DOC-" + System.currentTimeMillis());
+        hdr.setDocNo(numberRangeService.generate("PURCHASE_INVOICE", "PI", invDate,
+            context.tenantId(), context.companyId()));
         hdr.setSupplierInvoiceNo(supplierInvoiceNo);
         hdr.setInvoiceDate(invDate); hdr.setDueDate(dueDate);
         hdr.setGrnId(grnId);
@@ -91,7 +95,8 @@ public class PurchaseInvoiceService {
         PurchaseInvoiceHdr hdr = invRepo.findByIdAndTenantIdAndCompanyId(invId, context.tenantId(), context.companyId()).orElseThrow(() -> new BusinessException("Invoice tidak ditemukan"));
         if (!"DRAFT".equals(hdr.getStatus())) throw new BusinessException("Hanya Invoice DRAFT yang bisa di-posting.");
 
-        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "PURCHASE", "Auto-Journal Purchase Invoice " + hdr.getDocNo(), List.of(
+        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "PURCHASE",
+            "Auto-Journal Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE", hdr.getId(), List.of(
             new JournalService.JournalLine("2105", hdr.getTotalAmount(), BigDecimal.ZERO, "GR/IR Clearing (penyelesaian)"),
             new JournalService.JournalLine("2101", BigDecimal.ZERO, hdr.getTotalAmount(), "Hutang Usaha")
         ));
@@ -116,7 +121,8 @@ public class PurchaseInvoiceService {
         if (!"POSTED".equals(hdr.getStatus())) throw new BusinessException("Hanya Invoice POSTED yang bisa di-Unpost.");
 
         // Jurnal Pembalik (Reversal)
-        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE", "Unpost Purchase Invoice " + hdr.getDocNo(), List.of(
+        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE",
+            "Unpost Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE_UNPOST", hdr.getId(), List.of(
             new JournalService.JournalLine("2101", hdr.getTotalAmount(), BigDecimal.ZERO, "Hutang Usaha (Reversal)"),
             new JournalService.JournalLine("2105", BigDecimal.ZERO, hdr.getTotalAmount(), "GR/IR Clearing (Reversal)")
         ));
@@ -131,7 +137,8 @@ public class PurchaseInvoiceService {
 
         // Jika invoice sudah POSTED, buat jurnal pembalik
         if ("POSTED".equals(hdr.getStatus())) {
-            journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE", "Void Purchase Invoice " + hdr.getDocNo(), List.of(
+            journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE",
+                "Void Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE_VOID", hdr.getId(), List.of(
                 new JournalService.JournalLine("2101", hdr.getTotalAmount(), BigDecimal.ZERO, "Hutang Usaha (Void)"),
                 new JournalService.JournalLine("2105", BigDecimal.ZERO, hdr.getTotalAmount(), "GR/IR Clearing (Void)")
             ));
