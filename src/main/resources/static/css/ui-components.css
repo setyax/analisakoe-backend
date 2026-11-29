@@ -534,3 +534,330 @@ td span[style*="color:#cbd5e1"] {
     .erp-table { display: block; overflow-x: auto; white-space: nowrap; }
     .erp-pagination-wrap input.erp-search { min-width: 160px; width: 100%; }
 }
+
+/* =========================================================
+   UX bersama: header, sidebar search, tabel, form, toast.
+   Memakai token :root yang sudah ada; tidak ada dependency baru.
+   ========================================================= */
+
+/* --- Header & breadcrumb: satu baris, tidak lagi menumpuk --- */
+.app-header {
+    padding: 8px 16px !important;
+    gap: 12px;
+    min-height: 56px;
+}
+.erp-header__identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.erp-header__identity h3 {
+    font-size: 1.05rem !important;
+    margin: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.erp-breadcrumb ol {
+    flex-wrap: nowrap !important;
+    margin: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.erp-breadcrumb li {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.app-header .erp-header__actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.erp-header__toggle { padding: 6px 10px !important; }
+.erp-branch-form { display: flex; align-items: center; gap: 6px; margin: 0 !important; }
+.erp-branch-label {
+    font-size: 11px !important;
+    font-weight: 700;
+    color: var(--erp-muted);
+    margin: 0 !important;
+    white-space: nowrap;
+}
+.erp-branch-select {
+    padding: 6px 28px 6px 10px !important;
+    border: 1px solid var(--erp-line) !important;
+    border-radius: 6px !important;
+    background: var(--erp-surface) !important;
+    color: var(--erp-ink) !important;
+    font-size: 12px !important;
+    font-weight: 600;
+    max-width: 190px;
+}
+.app-header .user-info { display: flex; align-items: center; gap: 8px; }
+.erp-notif-trigger {
+    position: relative;
+    padding: 6px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--erp-muted);
+    cursor: pointer;
+}
+.erp-notif-trigger i { font-size: 16px; color: var(--erp-muted); }
+.erp-notif-badge {
+    position: absolute;
+    top: -4px;
+    right: -5px;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+}
+.erp-notif-badge[hidden] { display: none; }
+.erp-user-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--erp-ink);
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.erp-logout-form { margin: 0; }
+.erp-logout-btn {
+    background: var(--erp-surface) !important;
+    border: 1px solid var(--erp-line) !important;
+    border-radius: 6px !important;
+    color: var(--erp-muted) !important;
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+}
+
+/* --- Sidebar: pencarian Ctrl+K/Cmd+K + state yang lebih hidup --- */
+#appSidebar .erp-sidebar-search { padding: 10px 12px; border-bottom: 1px solid #1e293b; }
+#appSidebar .erp-sidebar-search__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+#appSidebar .erp-sidebar-search__field { position: relative; }
+#appSidebar .erp-sidebar-search__field::before {
+    content: "\f002";
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 11px;
+    pointer-events: none;
+}
+#appSidebar .erp-sidebar-search__input {
+    width: 100% !important;
+    box-sizing: border-box;
+    padding: 6px 10px 6px 28px !important;
+    border: 1px solid #334155 !important;
+    border-radius: 6px !important;
+    background: #0b1220 !important;
+    color: #e2e8f0 !important;
+    font-size: 12px !important;
+    height: auto !important;
+    margin: 0 !important;
+}
+#appSidebar .erp-sidebar-search__input::placeholder { color: #94a3b8; }
+#appSidebar .erp-sidebar-search__input:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+#appSidebar ul > li[hidden] { display: none !important; }
+#appSidebar .erp-search-empty { padding: 10px 14px; margin: 0; color: #e2e8f0; font-size: 12px; }
+#appSidebar .erp-search-empty[hidden] { display: none; }
+
+#appSidebar .erp-tree__folder-trigger,
+#appSidebar ul li a { transition: background-color .15s ease, color .15s ease; }
+#appSidebar .erp-tree__folder-trigger:hover { background: rgba(148, 163, 184, .18) !important; }
+#appSidebar .erp-tree__folder-trigger[aria-expanded="true"] { background: rgba(37, 99, 235, .16) !important; color: #fff !important; }
+#appSidebar .erp-tree__folder:has(a[aria-current="page"]) > .erp-tree__folder-trigger {
+    background: rgba(37, 99, 235, .22) !important;
+    color: #fff !important;
+}
+#appSidebar .erp-tree__folder-trigger[aria-expanded="true"] .erp-tree__toggle { color: #bfdbfe; }
+#appSidebar .erp-tree__folder-label { min-width: 0; }
+#appSidebar .erp-tree__toggle { flex: 0 0 16px; }
+#appSidebar { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+
+/* --- Tabel: header sticky, zebra halus, aksi & status konsisten --- */
+:root { --erp-header-h: 64px; }
+.erp-table thead th {
+    position: sticky;
+    top: var(--erp-header-h, 64px);
+    z-index: 6;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .14);
+}
+.erp-table tbody tr:nth-child(even) > td,
+.erp-table tbody tr:nth-child(even) > th[scope="row"] { background: #f8fafc; }
+.erp-table tbody tr:hover > td,
+.erp-table tbody tr:hover > th[scope="row"] { background: #eef2ff; }
+.erp-table tbody tr.row-selected-highlight > td { background: #dbeafe !important; }
+
+.erp-table td > span[style*="border-radius:12px"],
+.erp-table td > span[style*="border-radius: 12px"] {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    font-weight: 700;
+    letter-spacing: .02em;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.erp-table td > span[style*="border-radius:12px"]::before,
+.erp-table td > span[style*="border-radius: 12px"]::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.erp-table td a.erp-btn-sm,
+.erp-table td button.erp-btn-sm {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    margin: 2px;
+    padding: 5px 9px !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: 6px !important;
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    font-size: 11px !important;
+    font-weight: 700;
+    text-decoration: none !important;
+}
+.erp-table td button.erp-btn-sm[onclick*="delete"],
+.erp-table td button.erp-btn-sm[data-delete-url] {
+    border-color: #fecaca !important;
+    background: #fef2f2 !important;
+    color: #b91c1c !important;
+}
+.erp-table td .row-actions { justify-content: flex-start; }
+
+/* --- Form: label, kontrol, required, dan tombol yang konsisten --- */
+article form label {
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: var(--erp-muted) !important;
+    margin: 0 0 4px !important;
+}
+article form input:not([type="hidden"]),
+article form select,
+article form textarea {
+    padding: 7px 10px !important;
+    border: 1px solid var(--erp-line) !important;
+    border-radius: 6px !important;
+    background: var(--erp-surface) !important;
+    color: var(--erp-ink) !important;
+    font-size: 13px !important;
+    margin-bottom: 8px !important;
+}
+article form input:focus,
+article form select:focus,
+article form textarea:focus {
+    border-color: var(--erp-primary) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .15) !important;
+    outline: none;
+}
+article form input:required { border-left: 3px solid var(--erp-primary) !important; }
+article form button[type="submit"],
+article form a[role="button"].secondary {
+    padding: 7px 14px !important;
+    border-radius: 6px !important;
+    font-size: 12px !important;
+    font-weight: 700;
+}
+article form button[type="submit"] {
+    background: var(--erp-primary) !important;
+    border: 1px solid var(--erp-primary) !important;
+    color: #fff !important;
+}
+article form a[role="button"].secondary {
+    background: #e2e8f0 !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #334155 !important;
+}
+
+/* --- Login: kartu yang lebih lega tanpa mengubah endpoint --- */
+.erp-login { max-width: 420px !important; margin: 6vh auto !important; }
+.erp-login__card {
+    padding: 24px !important;
+    border: 1px solid var(--erp-line) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, .08);
+}
+.erp-login__card h1 { font-size: 1.5rem !important; color: var(--erp-ink) !important; }
+.erp-login__card p { color: var(--erp-muted) !important; }
+.erp-login__demo {
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: 8px !important;
+    color: #1e40af !important;
+    padding: 10px 12px !important;
+    margin: 12px 0 !important;
+    text-align: center;
+    font-size: 12px !important;
+}
+.erp-login__card form button[type="submit"] {
+    width: 100% !important;
+    padding: 9px 14px !important;
+    font-size: 13px !important;
+}
+
+/* --- Toast: tombol tutup + ikon type --- */
+.erp-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    border-left: 4px solid rgba(255, 255, 255, .45);
+}
+.erp-toast::before { font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 13px; line-height: 1.35; }
+.erp-toast-success::before { content: "\f00c"; }
+.erp-toast-error::before { content: "\f071"; }
+.erp-toast-info::before { content: "\f129"; }
+.erp-toast-close {
+    margin-left: auto;
+    padding: 0 2px !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* --- Responsif lanjutan: header tetap ringkas di layar sempit --- */
+@media (max-width: 768px) {
+    .app-header { flex-wrap: nowrap !important; padding: 6px 10px !important; min-height: 0; gap: 8px; }
+    .erp-header__identity { flex: 1 1 auto; }
+    .erp-breadcrumb ol { max-width: 170px; }
+    .erp-header__actions { gap: 6px; }
+    .erp-branch-label { display: none; }
+    .erp-branch-select { max-width: 120px; padding: 5px 22px 5px 8px !important; font-size: 11px !important; }
+    .erp-user-name { display: none; }
+    .erp-header__toggle { padding: 5px 8px !important; }
+    .erp-logout-btn { padding: 5px 8px !important; font-size: 11px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #appSidebar .erp-tree__folder-trigger,
+    #appSidebar ul li a,
+    .erp-toast,
+    .kpi-card,
+    .chart-card { transition: none !important; animation: none !important; }
+    .kpi-card, .chart-card { opacity: 1 !important; }
+}

@@ -323,7 +323,15 @@
             }
             var toast = document.createElement('div');
             toast.className = 'erp-toast erp-toast-' + (type || 'info');
+            toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
             toast.textContent = message;
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'erp-toast-close';
+            close.setAttribute('aria-label', 'Tutup notifikasi');
+            close.textContent = '\u00d7';
+            close.addEventListener('click', function(){ toast.remove(); });
+            toast.appendChild(close);
             host.appendChild(toast);
             setTimeout(function(){ toast.remove(); }, 6000);
         };
@@ -479,6 +487,21 @@
         document.addEventListener('DOMContentLoaded', function(){
             ensureTableHeaders();
             ensureControlNames();
+        });
+    })();
+</script>
+<script>
+    /* Offset header sticky untuk tabel: diukur dari tinggi header yang benar-benar dirender. */
+    (function(){
+        function syncHeaderOffset(){
+            var header = document.querySelector('.app-header');
+            if (!header) return;
+            document.documentElement.style.setProperty('--erp-header-h', Math.ceil(header.getBoundingClientRect().height) + 'px');
+        }
+        document.addEventListener('DOMContentLoaded', function(){
+            syncHeaderOffset();
+            window.addEventListener('resize', syncHeaderOffset);
+            window.addEventListener('load', syncHeaderOffset);
         });
     })();
 </script>

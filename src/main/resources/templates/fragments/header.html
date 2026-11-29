@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 
 <header class="app-header">
-    <div>
+    <div class="erp-header__identity">
         <nav class="erp-breadcrumb" aria-label="Breadcrumb">
             <ol>
                 <li><a th:href="@{/ui/dashboard}">Beranda</a></li>
@@ -10,48 +10,53 @@
         </nav>
         <h3 th:text="${pageTitle}">AnalisaKoe</h3>
     </div>
-	<button id="sidebarToggle" type="button" title="Sembunyikan / Tampilkan Menu"
-            aria-label="Tampilkan atau sembunyikan menu" aria-expanded="true" aria-controls="appSidebar">
-        <i class="fas fa-bars" aria-hidden="true"></i>
-    </button>
-	<div th:if="${session.user != null and session.user.allowedCompanies != null}" style="display:flex; align-items:center; margin-right: 20px;">
-    <form th:action="@{/ui/switch-branch}" method="post" data-ui-allow style="margin:0;">
-        <label for="activeCompany" style="font-size:12px; font-weight:bold; color:#475569; margin-right:8px;">CABANG AKTIF:</label>
-        
-        <!-- Hidden input untuk menyimpan nama cabang -->
-        <input type="hidden" name="companyName" id="hiddenCompanyName" />
-        
-        <select id="activeCompany" name="companyId" aria-label="Pilih cabang aktif" onchange="updateBranchName(this)" style="padding: 6px 30px 6px 10px; border-radius: 6px; border:1px solid #cbd5e1; font-weight: bold; color: #0f172a; background: white; cursor: pointer;">
-            <option th:each="comp : ${session.user.allowedCompanies}" 
-                    th:value="${comp['id']}" 
-                    th:text="${comp['name']}"
-                    th:selected="${comp['id'] == session.user.activeCompanyId}">
-            </option>
-        </select>
-    </form>
-</div>
 
-<script>
-    // Script untuk mengambil teks cabang yang dipilih dan memasukkannya ke input hidden sebelum form disubmit
-    function updateBranchName(selectElement) {
-        var selectedText = selectElement.options[selectElement.selectedIndex].text;
-        document.getElementById('hiddenCompanyName').value = selectedText;
-        selectElement.form.submit();
-    }
-</script>
-    <div class="user-info">
-        <!-- BEL NOTIFIKASI -->
-        <button type="button" id="notifBell" style="position:relative; margin-right:12px; cursor:pointer; border:none; background:transparent;"
-                title="Notifikasi" aria-label="Lihat notifikasi"
-                th:attr="data-list-url=@{/ui/notifications}" onclick="window.location.href=this.getAttribute('data-list-url')">
-            <i class="fas fa-bell" style="font-size:18px; color:#475569;" aria-hidden="true"></i>
-            <span id="notifBadge" aria-live="polite" style="display:none; position:absolute; top:-6px; right:-8px; background:#dc2626; color:white; font-size:10px; font-weight:bold; min-width:16px; height:16px; line-height:16px; text-align:center; border-radius:8px;">0</span>
+    <div class="erp-header__actions">
+        <button id="sidebarToggle" type="button" class="erp-header__toggle" title="Sembunyikan / Tampilkan Menu"
+                aria-label="Tampilkan atau sembunyikan menu" aria-expanded="true" aria-controls="appSidebar">
+            <i class="fas fa-bars" aria-hidden="true"></i>
         </button>
-        <span th:text="${user.fullName} ?: ${user.username}">User</span>
-        <form th:action="@{/ui/logout}" method="post" data-ui-allow style="display:inline;">
-            <button data-ui-mutate type="submit" class="secondary outline">Logout</button>
-        </form>
+
+        <div class="erp-header__branch" th:if="${session.user != null and session.user.allowedCompanies != null}">
+            <form th:action="@{/ui/switch-branch}" method="post" class="erp-branch-form" data-ui-allow>
+                <label class="erp-branch-label" for="activeCompany">CABANG AKTIF:</label>
+
+                <!-- Hidden input untuk menyimpan nama cabang -->
+                <input type="hidden" name="companyName" id="hiddenCompanyName" />
+
+                <select id="activeCompany" name="companyId" class="erp-branch-select" aria-label="Pilih cabang aktif" onchange="updateBranchName(this)">
+                    <option th:each="comp : ${session.user.allowedCompanies}"
+                            th:value="${comp['id']}"
+                            th:text="${comp['name']}"
+                            th:selected="${comp['id'] == session.user.activeCompanyId}">
+                    </option>
+                </select>
+            </form>
+        </div>
+
+        <div class="user-info">
+            <!-- BEL NOTIFIKASI -->
+            <button type="button" id="notifBell" class="erp-notif-trigger"
+                    title="Notifikasi" aria-label="Lihat notifikasi"
+                    th:attr="data-list-url=@{/ui/notifications}" onclick="window.location.href=this.getAttribute('data-list-url')">
+                <i class="fas fa-bell" aria-hidden="true"></i>
+                <span id="notifBadge" class="erp-notif-badge" aria-live="polite" hidden>0</span>
+            </button>
+            <span class="erp-user-name" th:text="${user.fullName} ?: ${user.username}">User</span>
+            <form th:action="@{/ui/logout}" method="post" class="erp-logout-form" data-ui-allow>
+                <button data-ui-mutate type="submit" class="secondary outline erp-logout-btn">Logout</button>
+            </form>
+        </div>
     </div>
+
+    <script>
+        // Script untuk mengambil teks cabang yang dipilih dan memasukkannya ke input hidden sebelum form disubmit
+        function updateBranchName(selectElement) {
+            var selectedText = selectElement.options[selectElement.selectedIndex].text;
+            document.getElementById('hiddenCompanyName').value = selectedText;
+            selectElement.form.submit();
+        }
+    </script>
 
     <script>
     (function() {
@@ -74,8 +79,8 @@
                     if (!d || d.error) return;
                     var badge = document.getElementById('notifBadge');
                     var n = d.unread || 0;
-                    if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.style.display = 'block'; }
-                    else { badge.style.display = 'none'; }
+                    if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.hidden = false; }
+                    else { badge.hidden = true; }
                 })
                 .catch(function() { /* abaikan error polling sementara */ });
         }

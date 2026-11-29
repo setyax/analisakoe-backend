@@ -2,7 +2,14 @@
     <div class="sidebar-brand" style="padding: 20px; font-size: 20px; font-weight: bold; color: #fff; border-bottom: 1px solid #1e293b;">
         <i class="fas fa-bolt" style="color:#3b82f6; margin-right:6px;"></i>AnalisaKoe
     </div>
-    
+
+    <div class="erp-sidebar-search">
+        <label class="erp-sidebar-search__label" for="erpMenuSearch">Cari menu</label>
+        <div class="erp-sidebar-search__field">
+            <input id="erpMenuSearch" class="erp-sidebar-search__input" type="search" placeholder="Cari menu (Ctrl+K)" aria-label="Cari menu" autocomplete="off">
+        </div>
+    </div>
+
     <ul style="list-style: none; padding: 0; margin: 0; flex-grow: 1;">
         
         <!-- DASHBOARD (Semua user bisa lihat) -->
@@ -169,10 +176,12 @@
         </li>
 		
     </ul>
+    <p id="erpMenuEmpty" class="erp-search-empty" hidden>Tidak ada menu yang cocok.</p>
 
     <script>
         // Folder tree: tiap folder berdiri sendiri. Klik + membuka, klik - menutup.
-        function setFolderOpen(menuId, open) {
+        // Parameter persist=false dipakai pencarian sementara agar tidak menimpa preferensi user.
+        function setFolderOpen(menuId, open, persist) {
             var menu = document.getElementById(menuId);
             var icon = document.getElementById('icon-' + menuId);
             if (!menu || !icon) return;
@@ -185,7 +194,7 @@
             if (folderIcon) {
                 folderIcon.className = 'fas fa-' + (open ? 'folder-open' : 'folder') + ' erp-tree__folder-icon';
             }
-            localStorage.setItem('sidebar-state-' + menuId, open ? 'open' : 'closed');
+            if (persist !== false) localStorage.setItem('sidebar-state-' + menuId, open ? 'open' : 'closed');
         }
 
         function toggleMenu(menuId) {
@@ -225,6 +234,52 @@
                     link.classList.add('menu-active');
                 }
             });
+
+            // Pencarian menu murni sisi klien: menyembunyikan <li> yang sudah
+            // dirender server. Tidak menambah/menghapus hak akses pengguna.
+            var searchInput = document.getElementById('erpMenuSearch');
+            var emptyState = document.getElementById('erpMenuEmpty');
+            var topItems = Array.prototype.slice.call(document.querySelectorAll('#appSidebar > ul > li'));
+
+            function applyMenuFilter(query) {
+                var q = query.trim().toLowerCase();
+                if (!q) {
+                    topItems.forEach(function(li) { li.hidden = false; });
+                    if (emptyState) emptyState.hidden = true;
+                    return;
+                }
+
+                var visible = 0;
+                topItems.forEach(function(li) {
+                    var match = li.textContent.toLowerCase().indexOf(q) >= 0;
+                    li.hidden = !match;
+                    if (match) visible++;
+                    var trigger = li.querySelector(':scope > .erp-tree__folder-trigger');
+                    if (trigger && match) {
+                        var menuId = trigger.getAttribute('aria-controls');
+                        var children = Array.prototype.slice.call(li.querySelectorAll('.erp-tree__children a'));
+                        var childMatch = children.some(function(a){ return a.textContent.toLowerCase().indexOf(q) >= 0; });
+                        // Buka sementara tanpa menulis localStorage (persist=false).
+                        if (childMatch) setFolderOpen(menuId, true, false);
+                    }
+                });
+                if (emptyState) emptyState.hidden = visible > 0;
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', function(){ applyMenuFilter(searchInput.value); });
+                document.addEventListener('keydown', function(e){
+                    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+                        e.preventDefault();
+                        searchInput.focus();
+                        searchInput.select();
+                    } else if (e.key === 'Escape' && document.activeElement === searchInput) {
+                        searchInput.value = '';
+                        applyMenuFilter('');
+                        searchInput.blur();
+                    }
+                });
+            }
         });
     </script>
 </aside>
