@@ -52,28 +52,25 @@ public class UiStockBalanceController {
         if (page < 0) page = 0;
         String keyword = (q == null || q.trim().isEmpty()) ? null : q.trim();
 
-        StringBuilder from = new StringBuilder(
-            "FROM inv.stock_balance sb " +
-            "JOIN md.item i ON i.id = sb.item_id " +
-            "JOIN md.warehouse w ON w.id = sb.warehouse_id " +
-            "LEFT JOIN md.uom u ON u.id = i.base_uom_id " +
-            "WHERE sb.tenant_id = :tenantId AND w.tenant_id = :tenantId AND w.company_id = :compId "
-        );
+        // Build single static query with conditional WHERE clauses
+        String baseSql = "FROM inv.stock_balance sb " +
+    "JOIN md.item i ON i.id = sb.item_id " +
+    "JOIN md.warehouse w ON w.id = sb.warehouse_id " +
+    "LEFT JOIN md.uom u ON u.id = i.base_uom_id " +
+    "WHERE sb.tenant_id = :tenantId AND w.tenant_id = :tenantId AND w.company_id = :compId " +
+    "  AND (CAST(:warehouseId AS bigint) IS NULL OR sb.warehouse_id = CAST(:warehouseId AS bigint)) " +
+    "  AND (CAST(:keyword AS text) IS NULL OR i.code ILIKE CAST(:kw AS text) OR i.name ILIKE CAST(:kw AS text)) " +
+    "  AND (:nonZero = false OR sb.qty <> 0) ";
+
         Map<String, Object> params = new HashMap<>();
         params.put("tenantId", tenantId);
         params.put("compId", compId);
+        params.put("warehouseId", warehouseId);
+        params.put("keyword", keyword);
+        params.put("kw", keyword != null ? "%" + keyword + "%" : null);
+        params.put("nonZero", nonZero);
 
-        if (warehouseId != null) {
-            from.append("AND sb.warehouse_id = :warehouseId ");
-            params.put("warehouseId", warehouseId);
-        }
-        if (keyword != null) {
-            from.append("AND (i.code ILIKE :kw OR i.name ILIKE :kw) ");
-            params.put("kw", "%" + keyword + "%");
-        }
-        if (nonZero) from.append("AND sb.qty <> 0 ");
-
-        Query countQuery = em.createNativeQuery("SELECT COUNT(*), COALESCE(SUM(sb.total_value), 0) " + from);
+        Query countQuery = em.createNativeQuery("SELECT COUNT(*), COALESCE(SUM(sb.total_value), 0) " + baseSql);
         params.forEach(countQuery::setParameter);
         Object[] totals = (Object[]) countQuery.getSingleResult();
         long totalRows = ((Number) totals[0]).longValue();
@@ -84,7 +81,7 @@ public class UiStockBalanceController {
 
         Query dataQuery = em.createNativeQuery(
             "SELECT i.id, w.id, i.code, i.name, w.code, w.name, sb.qty, sb.qty_base, u.code, " +
-            "sb.avg_cost, sb.total_value, sb.last_updated " + from +
+            "sb.avg_cost, sb.total_value, sb.last_updated " + baseSql +
             "ORDER BY i.code, w.code LIMIT :limit OFFSET :offset"
         );
         params.forEach(dataQuery::setParameter);
