@@ -22,8 +22,8 @@
                 <table data-erp-list class="erp-table" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="background:#1e293b; color:white; text-align:left;">
-                            <th style="padding:12px;">NO. DOKUMEN</th>
                             <th style="padding:12px;">TANGGAL</th>
+                            <th style="padding:12px;">NO. DOKUMEN</th>
                             <th style="padding:12px;">SUPPLIER</th>
                             <th style="padding:12px; text-align:right;">TOTAL</th>
                             <th style="padding:12px; text-align:center;">STATUS</th>
@@ -32,35 +32,53 @@
                     </thead>
                     <tbody>
                         <tr th:each="r : ${returns}" style="border-bottom:1px solid #eee;">
-                            <td style="padding:12px; font-weight:bold;" th:text="${r[1]}"></td>
-                            <td style="padding:12px;" th:text="${r[2]}"></td>
+                            <td style="padding:12px; white-space:nowrap;" th:text="${@dateFmt.format(r[2])}">16-11-2026</td>
+                            <td style="padding:12px; font-weight:bold; white-space:nowrap;" th:text="${r[1]}">RET-2026-0001</td>
                             <td style="padding:12px;" th:text="${r[3]}"></td>
                             <td style="padding:12px; text-align:right; font-weight:bold;" th:text="'Rp ' + ${#numbers.formatDecimal(r[4], 1, 'POINT', 2, 'COMMA')}"></td>
                             <td style="padding:12px; text-align:center;">
-                                <span style="background:#e2e8f0; padding:4px 12px; border-radius:12px; font-size:12px; font-weight:bold;" th:text="${r[5]}"></span>
+                                <span th:if="${r[5] == 'POSTED'}" th:text="${r[5]}"
+                                      style="background:#dcfce7; color:#166534; padding:4px 12px; border-radius:12px; font-size:12px; font-weight:bold;">POSTED</span>
+                                <span th:unless="${r[5] == 'POSTED'}" th:text="${r[5]}"
+                                      style="background:#e2e8f0; color:#334155; padding:4px 12px; border-radius:12px; font-size:12px; font-weight:bold;">DRAFT</span>
                             </td>
                             <td style="padding:12px; text-align:center; white-space:nowrap;">
-                                
-                                <!-- TOMBOL EDIT (Hanya DRAFT) -->
-                                <a th:if="${r[5] == 'DRAFT'}" 
-                                   th:href="@{/ui/purchasing/returns/{id}/edit(id=${r[0]})}" 
+                                <!-- DRAFT: edit, posting, hapus -->
+                                <a th:if="${r[5] == 'DRAFT'}"
+                                   th:href="@{/ui/purchasing/returns/{id}/edit(id=${r[0]})}"
                                    style="background:#f59e0b; color:white; text-decoration:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; display:inline-block; margin:2px;">
                                    ✏️ Edit
                                 </a>
-                                
-                                <!-- TOMBOL HAPUS (Hanya DRAFT) -->
-                                <form data-ui-mutate th:if="${r[5] == 'DRAFT'}" 
-                                      th:action="@{/ui/purchasing/returns/{id}/delete(id=${r[0]})}" 
-                                      method="post" style="display:inline-block; margin:2px;" 
+                                <form data-ui-mutate th:if="${r[5] == 'DRAFT'}"
+                                      th:action="@{/ui/purchasing/returns/{id}/posting(id=${r[0]})}"
+                                      method="post" style="display:inline-block; margin:2px;"
+                                      onsubmit="return confirm('Posting retur ini? Stok akan berkurang dan hutang supplier dipotong.');">
+                                    <button data-ui-mutate type="submit"
+                                            style="background:#10b981; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">
+                                        📤 Posting
+                                    </button>
+                                </form>
+                                <form data-ui-mutate th:if="${r[5] == 'DRAFT'}"
+                                      th:action="@{/ui/purchasing/returns/{id}/delete(id=${r[0]})}"
+                                      method="post" style="display:inline-block; margin:2px;"
                                       onsubmit="return confirm('Yakin hapus retur ini?');">
-                                    <button data-ui-mutate type="submit" 
+                                    <button data-ui-mutate type="submit"
                                             style="background:#ef4444; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">
                                         🗑️ Hapus
                                     </button>
                                 </form>
-                                
-                                <!-- TOMBOL PRINT (Selalu Ada) -->
-                                <a th:href="@{/ui/purchasing/returns/{id}/print(id=${r[0]})}" 
+                                <!-- POSTED: unpost -->
+                                <form data-ui-mutate th:if="${r[5] == 'POSTED'}"
+                                      th:action="@{/ui/purchasing/returns/{id}/unpost(id=${r[0]})}"
+                                      method="post" style="display:inline-block; margin:2px;"
+                                      onsubmit="return confirm('Batalkan posting retur ini? Stok & jurnal akan dibalik.');">
+                                    <button data-ui-mutate type="submit"
+                                            style="background:#f97316; color:white; border:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer;">
+                                        ↩️ Unpost
+                                    </button>
+                                </form>
+                                <!-- PRINT (selalu ada) -->
+                                <a th:href="@{/ui/purchasing/returns/{id}/print(id=${r[0]})}"
                                    target="_blank"
                                    style="background:#64748b; color:white; text-decoration:none; padding:6px 12px; border-radius:4px; font-size:12px; font-weight:bold; display:inline-block; margin:2px;">
                                    🖨️ Print

@@ -1,8 +1,12 @@
 package id.analisakoe.web.ui;
 
+import id.analisakoe.common.BusinessException;
 import id.analisakoe.context.ContextService;
 import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.fin.service.JournalService;
+import id.analisakoe.inv.dto.InventoryDtos.TransactionLine;
+import id.analisakoe.inv.dto.InventoryDtos.TransactionRequest;
+import id.analisakoe.inv.service.InventoryService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
@@ -14,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,14 +30,19 @@ public class UiPurchaseReturnController {
     @PersistenceContext
     private EntityManager em;
 
+    private static final String STOCK_REMARK_POST = "Retur Pembelian ";
+    private static final String STOCK_REMARK_UNPOST = "Unpost Retur Pembelian ";
+
     private final MenuService menuService;
     private final JournalService journalService;
+    private final InventoryService inventoryService;
     private final ContextService context;
 
     public UiPurchaseReturnController(MenuService menuService, JournalService journalService,
-                                      ContextService context) {
+                                      InventoryService inventoryService, ContextService context) {
         this.menuService = menuService;
         this.journalService = journalService;
+        this.inventoryService = inventoryService;
         this.context = context;
     }
 
@@ -72,6 +82,7 @@ public class UiPurchaseReturnController {
         model.addAttribute("pageTitle", "New Purchase Return");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
         model.addAttribute("today", LocalDate.now());
+        model.addAttribute("isNew", true);
         model.addAttribute("nextDocNo", generateDocNo(context.companyId()));
 
         // 1. Supplier
@@ -100,27 +111,7 @@ public class UiPurchaseReturnController {
         model.addAttribute("uoms", uoms);
 
         // 4. Price List + UOM dari price list
-        Map<String, BigDecimal> priceMap = new HashMap<>();
-        Map<String, Long> uomMap = new HashMap<>();
-        try {
-            List<Object[]> prices = em.createNativeQuery(
-                    "SELECT supplier_id, item_id, price, uom_id FROM pur.price_list " +
-                    "WHERE tenant_id = :tenantId AND company_id = :companyId")
-                    .setParameter("tenantId", context.tenantId())
-                    .setParameter("companyId", context.companyId())
-                    .getResultList();
-            for (Object[] p : prices) {
-                String key = p[0] + "-" + p[1];
-                priceMap.put(key, (BigDecimal) p[2]);
-                if (p[3] != null) {
-                    uomMap.put(key, ((Number) p[3]).longValue());
-                }
-            }
-        } catch (Exception e) {
-            System.out.println("Gagal memuat price list: " + e.getMessage());
-        }
-        model.addAttribute("priceMap", priceMap);
-        model.addAttribute("uomMap", uomMap);
+        addPriceMaps(model);
 
         return "ui/purchasing/purchase_return_form";
     }
@@ -167,7 +158,7 @@ public class UiPurchaseReturnController {
         Object newIdRaw = em.createNativeQuery(
             "INSERT INTO pur.purchase_return_hdr " +
             "(tenant_id, company_id, doc_no, doc_date, supplier_id, total_amount, remarks, status) " +
-            "VALUES (:tenantId, :compId, :docNo, :docDate, :supplierId, :totalAmount, :remarks, 'POSTED') " +
+            "VALUES (:tenantId, :compId, :docNo, :docDate, :supplierId, :totalAmount, :remarks, 'DRAFT') " +
             "RETURNING id")
           .setParameter("tenantId", context.tenantId())
           .setParameter("compId", compId)
@@ -186,9 +177,7 @@ public class UiPurchaseReturnController {
             if (defUom != null) defaultUomId = ((Number) defUom).longValue();
         } catch (Exception ignored) {}
 
-        // 4. Insert Detail + Update Stok
-        Long whId = getDefaultWarehouse(compId);
-
+        // 4. Insert Detail — stok & jurnal baru dibuat saat POSTING
         for (int i = 0; i < itemIds.size(); i++) {
             Long itemId = itemIds.get(i);
             BigDecimal qty = qtys.get(i);
@@ -222,45 +211,10 @@ public class UiPurchaseReturnController {
               .setParameter("total", subtotal)
               .setParameter("subtotal", subtotal)
               .executeUpdate();
-
-            // Update Stok
-            if (whId != null) {
-                // QUERY INI YANG DIPERBAIKI: tenant_id DITAMBAHKAN
-                em.createNativeQuery(
-                    "INSERT INTO inv.transaction_header " +
-                    "(tenant_id, company_id, doc_no, doc_date, doc_type, warehouse_id, remarks, status) " +
-                    "VALUES (:tenantId, :compId, :docNo, :docDate, 'OUT', :whId, :remarks, 'POSTED')")
-                  .setParameter("tenantId", context.tenantId())
-                  .setParameter("compId", compId)
-                  .setParameter("docNo", docNo + "-ITEM-" + itemId)
-                  .setParameter("docDate", docDate)
-                  .setParameter("whId", whId)
-                  .setParameter("remarks", "Retur Pembelian ke Supplier")
-                  .executeUpdate();
-
-                em.createNativeQuery(
-                    "UPDATE inv.stock_balance SET qty = qty - :qty " +
-                    "WHERE tenant_id = :tenantId AND item_id = :itemId AND warehouse_id = :whId")
-                  .setParameter("qty", qty).setParameter("tenantId", context.tenantId())
-                  .setParameter("itemId", itemId)
-                  .setParameter("whId", whId)
-                  .executeUpdate();
-            }
         }
 
-        // 5. Jurnal Otomatis
-        journalService.createJournal(
-            context.tenantId(), compId,
-            docDate,
-            "PURCHASE_RETURN",
-            "Retur Pembelian " + docNo,
-            List.of(
-                new JournalService.JournalLine("2101", totalAmount, BigDecimal.ZERO, "Potong Hutang Supplier"),
-                new JournalService.JournalLine("1301", BigDecimal.ZERO, totalAmount, "Kurangi Persediaan")
-            )
-        );
-
-        ra.addFlashAttribute("success", "Purchase Return berhasil disimpan. Stok & Hutang sudah disesuaikan.");
+        ra.addFlashAttribute("success", "Purchase Return " + docNo
+                + " disimpan sebagai DRAFT. Klik Posting untuk mengurangi stok & membuat jurnal.");
         return "redirect:/ui/purchasing/returns";
     }
 
@@ -282,7 +236,7 @@ public class UiPurchaseReturnController {
                     .setParameter("compId", compId).getSingleResult();
             if (!"DRAFT".equals(String.valueOf(status))) {
                 throw new Exception("Hanya retur berstatus DRAFT yang bisa dihapus. " +
-                    "Untuk retur POSTED, lakukan reversal stok dan jurnal terlebih dahulu.");
+                    "Klik Unpost dulu untuk retur yang sudah POSTED.");
             }
 
             // Hapus detail dulu
@@ -317,6 +271,7 @@ public class UiPurchaseReturnController {
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("isNew", false);
+        addPriceMaps(model);
 
         try {
             Object[] hdr = (Object[]) em.createNativeQuery(
@@ -337,6 +292,7 @@ public class UiPurchaseReturnController {
             header.put("totalAmount", hdr[4]);
             header.put("remarks", hdr[5]);
             model.addAttribute("header", header);
+            model.addAttribute("docDateValue", toLocalDate(hdr[2]).toString());
 
             // Detail
             List<Object[]> details = em.createNativeQuery(
@@ -346,11 +302,18 @@ public class UiPurchaseReturnController {
 
             // Master data
             model.addAttribute("suppliers", em.createNativeQuery(
-                "SELECT id, name FROM md.supplier WHERE deleted_at IS NULL ORDER BY name").getResultList());
+                "SELECT id, name FROM md.supplier WHERE tenant_id = :tenantId AND company_id = :compId " +
+                "AND deleted_at IS NULL ORDER BY name")
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId()).getResultList());
             model.addAttribute("items", em.createNativeQuery(
-                "SELECT id, code, name FROM md.item WHERE deleted_at IS NULL ORDER BY name").getResultList());
+                "SELECT id, code, name FROM md.item WHERE tenant_id = :tenantId AND company_id = :compId " +
+                "AND deleted_at IS NULL ORDER BY name")
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId()).getResultList());
             model.addAttribute("uoms", em.createNativeQuery(
-                "SELECT id, code, name FROM md.uom ORDER BY code").getResultList());
+                "SELECT id, code, name FROM md.uom WHERE tenant_id = :tenantId ORDER BY code")
+                .setParameter("tenantId", context.tenantId()).getResultList());
             model.addAttribute("nextDocNo", hdr[1]);
 
         } catch (Exception e) {
@@ -459,6 +422,160 @@ public class UiPurchaseReturnController {
     }
 
     // ============================================================
+    // POSTING (DRAFT -> POSTED): stok keluar & jurnal otomatis
+    // ============================================================
+    @Transactional
+    @PostMapping("/{id}/posting")
+    public String posting(@PathVariable Long id, RedirectAttributes ra) {
+        try {
+            ReturnHeader hdr = loadReturnHeader(id);
+            postDocument(id, hdr);
+            ra.addFlashAttribute("success", "Purchase Return " + hdr.docNo()
+                    + " berhasil diposting. Stok berkurang & hutang supplier dipotong.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Gagal posting: " + e.getMessage());
+        }
+        return "redirect:/ui/purchasing/returns";
+    }
+
+    @Transactional
+    @PostMapping("/{id}/unpost")
+    public String unpost(@PathVariable Long id, RedirectAttributes ra) {
+        try {
+            ReturnHeader hdr = loadReturnHeader(id);
+            unpostDocument(id, hdr);
+            ra.addFlashAttribute("success", "Posting " + hdr.docNo()
+                    + " dibatalkan (stok & jurnal dibalik). Dokumen kembali DRAFT.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Gagal unpost: " + e.getMessage());
+        }
+        return "redirect:/ui/purchasing/returns";
+    }
+
+    private record ReturnHeader(Long id, String docNo, LocalDate docDate, BigDecimal total, String status) {}
+
+    private ReturnHeader loadReturnHeader(Long id) {
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT id, doc_no, doc_date, total_amount, COALESCE(status, 'DRAFT') " +
+                "FROM pur.purchase_return_hdr " +
+                "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId())
+                .getResultList();
+        if (rows.isEmpty()) throw new BusinessException("Dokumen retur tidak ditemukan pada company aktif.");
+        Object[] r = rows.get(0);
+        return new ReturnHeader(((Number) r[0]).longValue(), String.valueOf(r[1]),
+                toLocalDate(r[2]), (BigDecimal) r[3], String.valueOf(r[4]));
+    }
+
+    private void postDocument(Long id, ReturnHeader hdr) {
+        if (!"DRAFT".equals(hdr.status())) {
+            throw new BusinessException("Hanya retur DRAFT yang bisa diposting. Status saat ini: " + hdr.status());
+        }
+        List<TransactionLine> lines = loadReturnLines(id);
+        if (lines.isEmpty()) throw new BusinessException("Retur belum punya item.");
+
+        Long whId = getDefaultWarehouse(context.companyId());
+        if (whId == null) throw new BusinessException("Warehouse belum tersedia untuk company ini.");
+
+        inventoryService.createTransaction(new TransactionRequest(
+                "OUT", hdr.docDate(), whId, STOCK_REMARK_POST + hdr.docNo(), lines));
+
+        journalService.createJournal(context.tenantId(), context.companyId(), hdr.docDate(),
+                "PURCHASE_RETURN", "Retur Pembelian " + hdr.docNo(), "PURCHASE_RETURN", id,
+                List.of(
+                        new JournalService.JournalLine("2101", hdr.total(), BigDecimal.ZERO, "Potong Hutang Supplier"),
+                        new JournalService.JournalLine("1301", BigDecimal.ZERO, hdr.total(), "Kurangi Persediaan")));
+
+        setReturnStatus(id, "POSTED");
+    }
+
+    private void unpostDocument(Long id, ReturnHeader hdr) {
+        if (!"POSTED".equals(hdr.status())) {
+            throw new BusinessException("Hanya retur POSTED yang bisa di-unpost. Status saat ini: " + hdr.status());
+        }
+
+        // Stok hanya dibalik kalau saat posting memang tercatat mutasi OUT untuk dokumen ini.
+        if (stockMovementCount(STOCK_REMARK_POST + hdr.docNo())
+                > stockMovementCount(STOCK_REMARK_UNPOST + hdr.docNo())) {
+            List<TransactionLine> lines = loadReturnLines(id);
+            Long whId = getDefaultWarehouse(context.companyId());
+            if (whId != null && !lines.isEmpty()) {
+                inventoryService.createTransaction(new TransactionRequest(
+                        "IN", hdr.docDate(), whId, STOCK_REMARK_UNPOST + hdr.docNo(), lines));
+            }
+        }
+
+        // Jurnal pembalik hanya dibuat kalau jurnal retur memang pernah dibuat.
+        if (journalCount("PURCHASE_RETURN", id) > journalCount("PURCHASE_RETURN_REVERSE", id)) {
+            journalService.createJournal(context.tenantId(), context.companyId(), hdr.docDate(),
+                    "PURCHASE_RETURN_REVERSE", "Unpost Retur Pembelian " + hdr.docNo(),
+                    "PURCHASE_RETURN_REVERSE", id,
+                    List.of(
+                            new JournalService.JournalLine("1301", hdr.total(), BigDecimal.ZERO, "Persediaan (Reversal)"),
+                            new JournalService.JournalLine("2101", BigDecimal.ZERO, hdr.total(), "Hutang Usaha (Reversal)")));
+        }
+
+        setReturnStatus(id, "DRAFT");
+    }
+
+    private List<TransactionLine> loadReturnLines(Long headerId) {
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT item_id, uom_id, qty FROM pur.purchase_return_dtl WHERE header_id = :id ORDER BY id")
+                .setParameter("id", headerId)
+                .getResultList();
+        List<TransactionLine> lines = new ArrayList<>();
+        for (Object[] r : rows) {
+            lines.add(new TransactionLine(((Number) r[0]).longValue(),
+                    r[1] == null ? null : ((Number) r[1]).longValue(), (BigDecimal) r[2]));
+        }
+        return lines;
+    }
+
+    private void setReturnStatus(Long id, String status) {
+        em.createNativeQuery("UPDATE pur.purchase_return_hdr SET status = :status " +
+                "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("status", status)
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId())
+                .executeUpdate();
+    }
+
+    private long stockMovementCount(String remarks) {
+        Object count = em.createNativeQuery(
+                "SELECT COUNT(*) FROM inv.transaction_header " +
+                "WHERE tenant_id = :tenantId AND company_id = :compId AND remarks = :remarks")
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId())
+                .setParameter("remarks", remarks)
+                .getSingleResult();
+        return ((Number) count).longValue();
+    }
+
+    private long journalCount(String refType, Long refId) {
+        Object count = em.createNativeQuery(
+                "SELECT COUNT(*) FROM fin.journal_hdr " +
+                "WHERE tenant_id = :tenantId AND company_id = :compId AND ref_type = :refType AND ref_id = :refId")
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("compId", context.companyId())
+                .setParameter("refType", refType)
+                .setParameter("refId", refId)
+                .getSingleResult();
+        return ((Number) count).longValue();
+    }
+
+    private static LocalDate toLocalDate(Object value) {
+        if (value instanceof LocalDate ld) return ld;
+        if (value instanceof java.sql.Date d) return d.toLocalDate();
+        if (value instanceof java.util.Date d) {
+            return d.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+        }
+        return LocalDate.parse(String.valueOf(value));
+    }
+
+    // ============================================================
     // PRINT
     // ============================================================
     @GetMapping("/{id}/print")
@@ -498,6 +615,29 @@ public class UiPurchaseReturnController {
             model.addAttribute("error", "Gagal memuat print: " + e.getMessage());
         }
         return "ui/purchasing/purchase_return_print";
+    }
+
+    /** Peta harga & UOM default (supplier-item) yang dipakai form retur. */
+    private void addPriceMaps(Model model) {
+        Map<String, BigDecimal> priceMap = new HashMap<>();
+        Map<String, Long> uomMap = new HashMap<>();
+        try {
+            List<Object[]> prices = em.createNativeQuery(
+                    "SELECT supplier_id, item_id, price, uom_id FROM pur.price_list " +
+                    "WHERE tenant_id = :tenantId AND company_id = :companyId")
+                    .setParameter("tenantId", context.tenantId())
+                    .setParameter("companyId", context.companyId())
+                    .getResultList();
+            for (Object[] p : prices) {
+                String key = p[0] + "-" + p[1];
+                priceMap.put(key, (BigDecimal) p[2]);
+                if (p[3] != null) uomMap.put(key, ((Number) p[3]).longValue());
+            }
+        } catch (Exception e) {
+            System.out.println("Gagal memuat price list: " + e.getMessage());
+        }
+        model.addAttribute("priceMap", priceMap);
+        model.addAttribute("uomMap", uomMap);
     }
 
     // ============================================================

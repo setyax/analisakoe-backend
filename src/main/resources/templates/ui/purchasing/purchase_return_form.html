@@ -8,11 +8,12 @@
         <header th:replace="~{fragments/header :: header}"></header>
         <section class="app-content">
             <div class="erp-container" style="max-width: 1000px;">
-                <h3 style="margin-top:0;">New Purchase Return</h3>
+                <h3 style="margin-top:0;" th:text="${isNew ? 'New Purchase Return' : 'Edit Purchase Return'}">New Purchase Return</h3>
 
                 <div th:if="${error}" style="background:#fee2e2; border:1px solid #dc2626; color:#7f1d1d; padding:10px; border-radius:6px; margin-bottom:15px;" th:text="${error}"></div>
 
-                <form data-ui-mutate th:action="@{/ui/purchasing/returns}" method="post" id="returnForm">
+                <form data-ui-mutate method="post" id="returnForm"
+                      th:action="${isNew} ? @{/ui/purchasing/returns} : @{/ui/purchasing/returns/{id}(id=${header.id})}">
 
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:20px;">
                         <div>
@@ -21,18 +22,19 @@
                         </div>
                         <div>
                             <label style="display:block; font-weight:bold; margin-bottom:5px;">Tanggal Retur</label>
-                            <input type="date" name="docDate" required th:value="${today}" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px;"/>
+                            <input type="date" name="docDate" required th:value="${docDateValue} ?: ${today}" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px;"/>
                         </div>
                         <div>
                             <label style="display:block; font-weight:bold; margin-bottom:5px;">Supplier</label>
                             <select name="supplierId" id="supplierSelect" required style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px;" onchange="updateAllRows()">
                                 <option value="">-- Pilih Supplier --</option>
-                                <option th:each="s : ${suppliers}" th:value="${s[0]}" th:text="${s[1]}"></option>
+                                <option th:each="s : ${suppliers}" th:value="${s[0]}" th:text="${s[1]}"
+                                        th:selected="${header != null and s[0] == header.supplierId}"></option>
                             </select>
                         </div>
                         <div>
                             <label style="display:block; font-weight:bold; margin-bottom:5px;">Catatan</label>
-                            <input type="text" name="remarks" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px;"/>
+                            <input type="text" name="remarks" th:value="${header != null ? header.remarks : ''}" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:4px;"/>
                         </div>
                     </div>
 
@@ -50,7 +52,33 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
+                            <tr th:each="d : ${details}">
+                                <td style="padding:5px; border:1px solid #cbd5e1;">
+                                    <select name="itemIds" required style="width:100%; padding:6px; border:none;" onchange="updateRow(this)">
+                                        <option value="">-- Pilih Item --</option>
+                                        <option th:each="i : ${items}" th:value="${i[0]}" th:text="${i[1]} + ' - ' + ${i[2]}" th:selected="${i[0] == d[0]}"></option>
+                                    </select>
+                                </td>
+                                <td style="padding:5px; border:1px solid #cbd5e1;">
+                                    <input type="number" step="0.01" min="0.01" name="qtys" required th:value="${d[2]}" style="width:100%; padding:6px; border:none; text-align:right;" oninput="updateRow(this)"/>
+                                </td>
+                                <td style="padding:5px; border:1px solid #cbd5e1;">
+                                    <select name="uomIds" required style="width:100%; padding:6px; border:none;">
+                                        <option value="">-- UOM --</option>
+                                        <option th:each="u : ${uoms}" th:value="${u[0]}" th:text="${u[1]}" th:selected="${u[0] == d[1]}"></option>
+                                    </select>
+                                </td>
+                                <td style="padding:5px; border:1px solid #cbd5e1;">
+                                    <input type="number" step="0.01" min="0" name="prices" required th:value="${d[3]}" style="width:100%; padding:6px; border:none; text-align:right;" oninput="updateRow(this)"/>
+                                </td>
+                                <td style="padding:5px; border:1px solid #cbd5e1; text-align:right; background:#f8fafc;">
+                                    <span class="subtotal" th:text="${#numbers.formatDecimal(d[4], 1, 'POINT', 2, 'COMMA')}">0</span>
+                                </td>
+                                <td style="padding:5px; border:1px solid #cbd5e1; text-align:center;">
+                                    <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✖</button>
+                                </td>
+                            </tr>
+                            <tr th:if="${details == null or #lists.isEmpty(details)}">
                                 <td style="padding:5px; border:1px solid #cbd5e1;">
                                     <select name="itemIds" required style="width:100%; padding:6px; border:none;" onchange="updateRow(this)">
                                         <option value="">-- Pilih Item --</option>
@@ -82,7 +110,7 @@
                     <button type="button" onclick="addRow()" style="background:#e2e8f0; color:#0f172a; border:1px solid #cbd5e1; padding:6px 12px; border-radius:4px; cursor:pointer; font-weight:bold; margin-bottom:20px;">+ Tambah Item</button>
 
                     <div style="margin-top:20px;">
-                        <button data-ui-mutate type="submit" style="background:#10b981; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Simpan retur ini? Stok akan berkurang dan hutang dipotong.');">Simpan Retur</button>
+                        <button data-ui-mutate type="submit" style="background:#10b981; color:white; padding:10px 20px; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="return confirm('Simpan retur ini sebagai DRAFT? Stok & jurnal baru dibuat saat posting.');">Simpan Draft</button>
                         <a th:href="@{/ui/purchasing/returns}" style="text-decoration:none; padding:10px 20px; color:#64748b; margin-left:10px;">Batal</a>
                     </div>
                 </form>
