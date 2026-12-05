@@ -711,7 +711,11 @@ td span[style*="color:#cbd5e1"] {
    sehingga offset sticky diukur dari situlah: header bergeser turun
    menimpa baris data pertama walau halaman belum digulir. Matikan sticky
    di dalam konteks tersebut. */
-div[style*="overflow-x"] .erp-table thead th { position: static; }
+div[style*="overflow-x"] .erp-table thead th,
+/* Wrapper yang memakai class (mis. .sb-table-wrap, .si-table-wrap, .erp-table-wrap)
+   juga menjadi scroll container sendiri meski tanpa inline style; sticky header
+   akan bergeser turun menimpa baris pertama. Matikan sticky di dalamnya. */
+[class*="table-wrap"] .erp-table thead th { position: static; }
 @media (max-width: 768px) {
     .erp-table thead th { position: static; }
 }
