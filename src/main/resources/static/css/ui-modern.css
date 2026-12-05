@@ -380,7 +380,7 @@ form[style*="background: #f1f5f9"] { border-radius: 12px !important; border: 1px
 
 /* ---------- Input pencarian: ruang ikon (spesifisitas menyamai aturan padding umum) ---------- */
 .app-content input[type="search"]:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]) {
-    padding-left: 34px !important;
+    padding-left: 40px !important;
 }
 .erp-login__brand {
     width: 52px;
@@ -405,5 +405,5 @@ form[style*="background: #f1f5f9"] { border-radius: 12px !important; border: 1px
     border: 1px solid #dbe8ff !important;
 }
 /* ---------- Angka finansial rata & sidebar sedikit lebih lega ---------- */
-:root { --erp-sidebar-width: 228px; }
+:root { --erp-sidebar-width: 244px; }
 .erp-table td, .app-content table td { font-variant-numeric: tabular-nums; }
