@@ -8,6 +8,7 @@ public record LoginResponse(
     String tokenType,
     long expiresInSeconds,
     long refreshExpiresInSeconds,
+    Long companyId,
     UserInfo user
 ) {
     public record UserInfo(

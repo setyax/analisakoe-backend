@@ -2,6 +2,8 @@ package id.analisakoe.web.ui;
 
 import id.analisakoe.auth.dto.LoginRequest;
 import id.analisakoe.auth.service.AuthService;
+import id.analisakoe.context.ContextHolder;
+import id.analisakoe.context.RequestContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,6 +69,11 @@ public class UiLoginController {
                     "Tenant pengguna tidak ditemukan. Hubungi Administrator."
                 );
             }
+
+            // AuthService.login mengembalikan context ke kondisi sebelumnya.
+            // Query company/permission di bawah ini tetap butuh tenant/company
+            // agar RLS mengizinkan baris yang memang milik user.
+            ContextHolder.set(RequestContext.ui(tenantId, resp.companyId(), resp.user().id()));
 
             // 1. Gabungkan permission langsung (sys.user_permission) dengan permission peran
             //    (core.role_permission, sudah masuk ke resp.permissions() dari Spring Security).
