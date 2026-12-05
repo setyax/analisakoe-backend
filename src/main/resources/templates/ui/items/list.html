@@ -40,7 +40,7 @@
                             <th>Item Code</th>
                             <th>Item Name / Description</th>
                             <th>Type</th>
-                            <th>Base UOM ID</th>
+                            <th>Base UOM</th>
                             <th>Barcode</th>
                             <th>Lot</th>
                             <th>Serial</th>
@@ -68,7 +68,7 @@
                                      th:text="${item.description}">Description</div>
                             </td>
                             <td th:text="${item.itemType != null ? item.itemType : '-'}">STOCK</td>
-                            <td class="center" th:text="${item.baseUomId != null ? item.baseUomId : '-'}">1</td>
+                            <td class="center" th:text="${uomNames[item.baseUomId] ?: '-'}">PCS</td>
                             <td th:text="${item.barcode != null and !#strings.isEmpty(item.barcode) ? item.barcode : '-'}">-</td>
                             <td class="center" th:text="${item.trackLot ? 'Yes' : 'No'}">No</td>
                             <td class="center" th:text="${item.trackSerial ? 'Yes' : 'No'}">No</td>

@@ -24,8 +24,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Controller
 @RequestMapping("/ui/items")
@@ -66,6 +68,7 @@ public class UiItemController {
         model.addAttribute("pageTitle", "Items");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
         model.addAttribute("items", items);
+        model.addAttribute("uomNames", loadUomNames(items.content()));
         model.addAttribute("q", q);
         return "ui/items/list";
     }
@@ -165,6 +168,15 @@ public class UiItemController {
         model.addAttribute("djpCodes", loadDjpCodes());
         model.addAttribute("item", form);
         model.addAttribute("isNew", isNew);
+    }
+
+    /** Nama UoM (id -> name) untuk kolom Base UOM di list; hanya UoM yang dipakai halaman ini. */
+    private Map<Long, String> loadUomNames(List<ItemResponse> items) {
+        Set<Long> ids = new HashSet<>();
+        for (ItemResponse item : items) {
+            if (item.baseUomId() != null) ids.add(item.baseUomId());
+        }
+        return uomService.namesByIds(ids);
     }
 
     private List<UomResponse> loadUoms() {

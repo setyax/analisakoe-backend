@@ -13,6 +13,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+
 @Service
 public class UomService {
 
@@ -38,6 +42,17 @@ public class UomService {
         Uom e = repo.findByIdAndTenantId(id, context.tenantId())
             .orElseThrow(() -> new EntityNotFoundException("UOM tidak ditemukan: " + id));
         return UomResponse.from(e);
+    }
+
+    /** Peta id -> nama UoM, dipakai list yang hanya menampilkan nama (mis. kolom Base UOM item). */
+    @Transactional(readOnly = true)
+    public Map<Long, String> namesByIds(Collection<Long> ids) {
+        Map<Long, String> names = new HashMap<>();
+        if (ids == null || ids.isEmpty()) return names;
+        for (Uom e : repo.findByIdInAndTenantId(ids, context.tenantId())) {
+            names.put(e.getId(), e.getName());
+        }
+        return names;
     }
 
     @Transactional
