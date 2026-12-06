@@ -34,7 +34,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/ui/sales/returns")
@@ -85,6 +87,50 @@ public class UiSalesReturnController {
         SalesReturnFormData form = new SalesReturnFormData();
         form.setDocDate(LocalDate.now());
         return formView(session, model, form, true, "New Sales Return", null);
+    }
+
+    /** Harga aktif dari master price list (md.item_price) utk autofill form retur. */
+    @GetMapping("/api/item-price/{itemId}")
+    @ResponseBody
+    @Transactional(readOnly = true)
+    public Map<String, Object> itemPrice(@PathVariable Long itemId,
+                                         @RequestParam(required = false) Long uomId) {
+        Map<String, Object> res = new HashMap<>();
+        try {
+            String sql = "SELECT ip.price, ip.currency, ip.uom_id, u.code " +
+                "FROM md.item_price ip " +
+                "LEFT JOIN md.uom u ON u.id = ip.uom_id " +
+                "WHERE ip.item_id = :itemId " +
+                "  AND ip.tenant_id = :tenantId AND ip.company_id = :compId " +
+                "  AND ip.status = 'ACTIVE' " +
+                "  AND ip.valid_from <= CURRENT_DATE " +
+                "  AND (ip.valid_to IS NULL OR ip.valid_to >= CURRENT_DATE) " +
+                (uomId != null ? "  AND ip.uom_id = :uomId " : "") +
+                "ORDER BY ip.valid_from DESC LIMIT 1";
+
+            jakarta.persistence.Query query = em.createNativeQuery(sql)
+                    .setParameter("itemId", itemId)
+                    .setParameter("tenantId", context.tenantId())
+                    .setParameter("compId", context.companyId());
+            if (uomId != null) query.setParameter("uomId", uomId);
+
+            List<Object[]> rows = query.getResultList();
+
+            if (rows.isEmpty()) {
+                res.put("found", false);
+            } else {
+                Object[] r = rows.get(0);
+                res.put("found", true);
+                res.put("price", r[0]);
+                res.put("currency", r[1]);
+                res.put("uomId", r[2]);
+                res.put("uomCode", r[3]);
+            }
+        } catch (Exception e) {
+            res.put("found", false);
+            res.put("error", e.getMessage());
+        }
+        return res;
     }
 
     @PostMapping

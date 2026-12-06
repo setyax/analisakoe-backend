@@ -132,6 +132,53 @@ function renumber() {
         row.cells[0].innerText = index + 1;
     });
 }
+
+// ===== Autofill harga dari master price list (md.item_price) =====
+// Dipicu saat user memilih item atau mengganti UoM pada baris retur.
+async function fetchItemPrice(itemId, uomId) {
+    const base = '/api/ui/sales/returns/api/item-price/' + itemId;
+    try {
+        const res = await fetch(base + (uomId ? ('?uomId=' + uomId) : ''));
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data && data.found ? data : null;
+    } catch (e) { return null; }
+}
+
+async function autofillPrice(row, itemId, uomId) {
+    if (!itemId) return;
+    const priceInput = row.querySelector('input[name="prices"]');
+    if (!priceInput) return;
+
+    // 1) Cari harga utk kombinasi item + UoM yang dipilih.
+    let data = await fetchItemPrice(itemId, uomId);
+
+    // 2) Jika tidak ada utk UoM itu, pakai harga aktif terakhir utk item tsb
+    //    dan sarankan UoM-nya (seperti perilaku form Sales Order).
+    if (!data && uomId) {
+        data = await fetchItemPrice(itemId, null);
+        if (data && data.uomId) {
+            const u = row.querySelector('select[name="uomIds"]');
+            if (u && Array.from(u.options).some(o => o.value == data.uomId)) u.value = data.uomId;
+        }
+    }
+    if (!data) return;
+
+    priceInput.value = parseFloat(data.price) || 0;
+}
+
+document.querySelector('#returnLines').addEventListener('change', function(e) {
+    const sel = e.target;
+    if (sel.matches('select[name="itemIds"]')) {
+        const row = sel.closest('tr');
+        const uomSel = row.querySelector('select[name="uomIds"]');
+        autofillPrice(row, sel.value, uomSel ? uomSel.value : null);
+    } else if (sel.matches('select[name="uomIds"]')) {
+        const row = sel.closest('tr');
+        const itemSel = row.querySelector('select[name="itemIds"]');
+        autofillPrice(row, itemSel ? itemSel.value : null, sel.value);
+    }
+});
 </script>
 </body>
 </html>
