@@ -1,28 +1,15 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8"/>
-    <title th:text="${pageTitle}">Buat Direct PO</title>
-    <link rel="stylesheet" th:href="@{/css/theme.css}"/>
-    <meta name="ui-guard" content="true">
-    <meta name="ui-readonly" th:attr="content=${uiReadOnly ?: false}" content="false">
-    <meta name="ui-canwrite" th:attr="content=${uiCanWrite ?: true}" content="true">
-    <script>
-        document.addEventListener('DOMContentLoaded', function(){
-            function m(n){ var e=document.querySelector('meta[name="'+n+'"]'); return e ? e.getAttribute('content') : null; }
-            if (m('ui-readonly') !== 'true' && m('ui-canwrite') !== 'false') return;
-            document.querySelectorAll('form[data-ui-mutate], button[type="submit"], button[data-ui-mutate]').forEach(function(el){
-                if (el.matches('button')) { el.disabled = true; el.setAttribute('aria-disabled','true'); }
-                else { el.classList.add('ui-blocked'); }
-            });
-        });
-    </script>
-</head>
-<body style="display:flex; margin:0; font-family:system-ui,sans-serif; background:#f1f5f9;">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
 <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
 
-<main style="flex:1; padding:32px;">
-    <h1 th:text="${pageTitle}">Buat Direct PO</h1>
+<main class="app-main">
+    <header th:replace="~{fragments/header :: header}"></header>
+    <section class="app-content">
+        <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+    <h1 th:text="${pageTitle}" style="margin-top:0;">Buat Direct PO</h1>
 
     <div th:if="${error}" th:text="${error}"
          style="background:#fee2e2; color:#991b1b; padding:12px;
@@ -115,7 +102,10 @@
         </button>
         <a th:href="@{/ui/purchasing/po}" style="margin-left:8px;">Batal</a>
     </form>
+        </div>
+    </section>
 </main>
+</div>
 
 <script>
 function recalcTotal() {

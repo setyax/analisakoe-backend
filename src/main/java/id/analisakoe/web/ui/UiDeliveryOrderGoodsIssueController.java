@@ -214,6 +214,7 @@ public class UiDeliveryOrderGoodsIssueController {
         model.addAttribute("warehouses", warehouses);
         model.addAttribute("goodsIssues", goodsIssues);
         model.addAttribute("idempotencyKey", idempotencyKey);
+        model.addAttribute("pageTitle", "Delivery Order / Goods Issue");
         return "ui/sales/do_goods_issue";
     }
 

@@ -1,10 +1,234 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8"/>
-    <title th:text="${pageTitle}">Purchase Order</title>
-    <link rel="stylesheet" th:href="@{/css/theme.css}"/>
-    <script>
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+        <!-- MODE VIEW (HANYA BACA)                                    -->
+        <!-- ========================================================= -->
+        <div th:if="${isView != null and isView}">
+            <div style="background:#fff; padding:24px; border-radius:12px; margin-bottom:24px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                <h2 style="margin-top:0; font-size:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">Informasi PO</h2>
+                <table style="width:100%; max-width:600px; border-collapse:collapse;">
+                    <tr><td style="padding:8px 0; color:#64748b; width:150px;">No. PO</td><td style="font-weight:bold;" th:text="${poDocNo}">-</td></tr>
+                    <tr><td style="padding:8px 0; color:#64748b;">Tanggal</td><td th:text="${@dateFmt.format(poDate)}">-</td></tr>
+                    <tr><td style="padding:8px 0; color:#64748b;">Supplier</td><td th:text="${poSupplierName}">-</td></tr>
+                    <tr><td style="padding:8px 0; color:#64748b;">Status</td><td th:text="${poStatus}">-</td></tr>
+                    <tr><td style="padding:8px 0; color:#64748b;">Tipe Pajak</td><td th:text="${poTaxType}">-</td></tr>
+                    <tr><td style="padding:8px 0; color:#64748b;">Remarks</td><td th:text="${poRemarks}">-</td></tr>
+                </table>
+            </div>
+
+            <div style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                <h2 style="margin-top:0; font-size:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">Detail Items</h2>
+                <table style="width:100%; border-collapse:collapse; margin-top:16px;">
+                    <thead>
+                        <tr style="background:#f8fafc; text-align:left;">
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Kode</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Nama Barang</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Qty</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">UOM</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Harga</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="d : ${existingDetails}">
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.itemCode}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.itemName}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="${@qtyDisplay.format(d.qty)}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.uomCode}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(d.price, 1, 'COMMA', 0, 'POINT')}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 0, 'POINT')}">-</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="5" style="padding:12px 12px 4px 12px; text-align:right; color:#64748b;">DPP (Subtotal):</td>
+                            <td style="padding:12px 12px 4px 12px; text-align:right; color:#64748b;" th:text="'Rp ' + ${#numbers.formatDecimal(poTotal - poTaxAmount, 1, 'COMMA', 0, 'POINT')}">-</td>
+                        </tr>
+                        <tr>
+                            <td colspan="5" style="padding:4px 12px 12px 12px; text-align:right; color:#64748b;">PPN:</td>
+                            <td style="padding:4px 12px 12px 12px; text-align:right; color:#64748b;" th:text="'Rp ' + ${#numbers.formatDecimal(poTaxAmount, 1, 'COMMA', 0, 'POINT')}">-</td>
+                        </tr>
+                        <tr style="background:#f8fafc; font-weight:bold; border-top:1px solid #e2e8f0;">
+                            <td colspan="5" style="padding:12px; text-align:right;">Total Akhir:</td>
+                            <td style="padding:12px; color:#059669; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(poTotal, 1, 'COMMA', 0, 'POINT')}">-</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div style="margin-top:24px;">
+                <a th:href="@{/ui/purchasing/po}" style="padding:10px 24px; background:#64748b; color:#fff; text-decoration:none; border-radius:8px;">Kembali</a>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- MODE EDIT / CREATE (FORM INPUT)                           -->
+        <!-- ========================================================= -->
+        <div th:if="${isView == null or !isView}">
+            <h2 style="margin-top:0;" th:text="${isNew != null and isNew} ? 'New Purchase Order' : 'Edit Purchase Order'">Form PO</h2>
+
+            <form data-ui-mutate th:action="${isNew != null and isNew} ? @{/ui/purchasing/po} : @{/ui/purchasing/po/{id}(id=${poId})}" method="post" style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
+                    <!-- Sumber PO (khusus New) -->
+                    <div th:if="${isNew}">
+                        <label style="font-weight:600; color:#555;">Sumber PO:</label>
+                        <select name="poSource" id="poSource" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="togglePrSelection()">
+                            <option value="DIRECT" th:selected="${prId == null}">Direct PO (Tanpa PR)</option>
+                            <option value="FROM_PR" th:selected="${prId != null}">Dari Purchase Request (PR)</option>
+                        </select>
+                    </div>
+
+                    <!-- Pilihan PR -->
+                    <div id="prSelectionDiv" th:if="${isNew}" th:style="${prId != null} ? 'display:block;' : 'display:none;'">
+                        <label style="font-weight:600; color:#555;">Pilih PR:</label>
+                        <select name="prId" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="loadPrDetails(this.value)">
+                            <option value="">-- Pilih PR --</option>
+                            <option th:each="pr : ${availablePrs}" th:value="${pr.id}" th:text="${pr.docNo}" th:selected="${pr.id == prId}"></option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="font-weight:600; color:#555;">Supplier:</label>
+                        <select name="supplierId" id="supplierSelect" required style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="refreshAllPrices()">
+                            <option value="">-- Pilih Supplier --</option>
+                            <option th:each="s : ${suppliers}" th:value="${s.id}" th:text="${s.name}" th:selected="${!isNew and s.id == poSupplierId}"></option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight:600; color:#555;">Tanggal:</label>
+                        <input type="date" name="docDate" th:value="${isNew != null and isNew ? #temporals.format(today, 'yyyy-MM-dd') : #temporals.format(poDate, 'yyyy-MM-dd')}" required style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="refreshAllPrices()">
+                    </div>
+                    <div>
+                        <label style="font-weight:600; color:#555;">Mata Uang:</label>
+                        <select name="currency" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;">
+                            <option value="IDR" th:selected="${isNew or poCurrency == 'IDR'}">IDR</option>
+                            <option value="USD" th:selected="${!isNew and poCurrency == 'USD'}">USD</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="font-weight:600; color:#555;">Tipe Pajak:</label>
+                        <select name="taxType" id="taxTypeSelect" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="calculateTotal()">
+                            <option value="NO_TAX" th:selected="${isNew or poTaxType == 'NO_TAX'}">Tanpa PPN (0%)</option>
+                            <option value="EXCLUDE" th:selected="${!isNew and poTaxType == 'EXCLUDE'}">PPN 11% (Exclude)</option>
+                            <option value="INCLUDE" th:selected="${!isNew and poTaxType == 'INCLUDE'}">PPN 11% (Include)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <label style="font-weight:600; color:#555;">Remarks:</label>
+                    <textarea name="remarks" th:text="${isNew} ? '' : ${poRemarks}" style="width:100%; height:80px; padding:12px; border:1px solid #ddd; border-radius:4px; resize:vertical; margin-top:4px;"></textarea>
+                </div>
+
+                <!-- Tabel Input Barang -->
+                <h3>Detail Items</h3>
+                <button type="button" onclick="addRow()" style="margin-bottom:12px; padding:8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">+ Tambah Item (Direct)</button>
+                <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
+                    <thead>
+                        <tr style="background:#f8fafc; text-align:left;">
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; width:35%;">Barang</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Qty</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">UOM</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Harga</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Subtotal</th>
+                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; width:50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemTableBody">
+                        <!-- Baris existing (mode edit) -->
+                        <tr class="item-row" th:each="d : ${existingDetails}" th:if="${isView == null or !isView}">
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                                <select name="itemId" class="item-select" onchange="handleItemChange(this)" required style="width:100%; padding:6px;">
+                                    <option value="">-- Pilih Barang --</option>
+                                    <option th:each="i : ${items}" th:value="${i.id}" th:text="${i.code + ' - ' + i.name}" th:selected="${i.id == d.itemId}"></option>
+                                </select>
+                            </td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                                <input type="number" step="any" min="0" name="qty" class="qty-input" th:value="${d.qty}" onblur="handleQtyChange(this)" oninput="calculateTotal()" required style="width:80px; padding:4px;">
+                            </td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                                <select name="uomId" class="uom-select" onchange="handleUomChange(this)" required style="padding:4px;">
+                                    <option value="">-- UOM --</option>
+                                    <option th:each="u : ${uoms}" th:value="${u.id}" th:text="${u.code}" th:selected="${u.id == d.uomId}"></option>
+                                </select>
+                            </td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                                <input type="hidden" name="price" class="price-input" th:value="${d.price}">
+                                <input type="hidden" name="basePrice" class="base-price-input" value="">
+                                <input type="hidden" name="taxRate" class="tax-rate-input" value="">
+                                <input type="hidden" name="priceSource" class="price-source-input" th:value="${d.priceSource ?: 'PRICE_LIST'}">
+                                <input type="text" class="price-display" inputmode="decimal" aria-label="Harga satuan" th:value="${#numbers.formatDecimal(d.price, 1, 'POINT', 2, 'COMMA')}" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
+                                <div class="condition-info" style="font-size:11px; color:#64748b;" th:text="${d.conditionType ?: 'PB00'}"></div>
+                            </td>
+                            <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="'Rp ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 0, 'POINT')}">-</td>
+                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                                <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✕</button>
+                            </td>
+                        </tr>
+                        <!-- Baris kosong ditangani JavaScript (toggleEmptyRow) -->
+                    </tbody>
+                </table>
+
+                <div style="display:flex; justify-content:flex-end; margin-bottom:24px;">
+                    <table style="width:300px; border-collapse:collapse;">
+                        <tr><td style="padding:8px; color:#64748b;">Total Subtotal (DPP):</td><td id="totalSubtotalDisplay" style="padding:8px; text-align:right;">Rp 0</td></tr>
+                        <tr><td style="padding:8px; color:#64748b;">Total PPN:</td><td id="totalTaxDisplay" style="padding:8px; text-align:right;">Rp 0</td></tr>
+                        <tr style="border-top:1px solid #e2e8f0; font-weight:bold;"><td style="padding:8px;">Total Akhir:</td><td id="totalAkhirDisplay" style="padding:8px; text-align:right; color:#059669;">Rp 0</td></tr>
+                    </table>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:16px; border-top:1px solid #e2e8f0; padding-top:24px;">
+                    <a th:href="@{/ui/purchasing/po}" style="padding:12px 24px; background:#64748b; color:#fff; text-decoration:none; border-radius:4px; font-weight:bold;">Cancel</a>
+                    <button data-ui-mutate type="submit" style="padding:12px 24px; background:#2563eb; color:#fff; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew} ? 'Save PO' : 'Update PO'">Save</button>
+                </div>
+            </form>
+        </div>
+
+    </main>
+
+    <!-- Template baris baru (dipakai createRow) -->
+    <template id="itemRowTemplate">
+        <tr>
+            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                <select name="itemId" class="item-select" onchange="handleItemChange(this)" required style="width:100%; padding:6px;">
+                    <option value="">-- Pilih Barang --</option>
+                    <option th:each="i : ${items}" th:value="${i.id}" th:text="${i.code + ' - ' + i.name}"></option>
+                </select>
+            </td>
+            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                <input type="number" step="any" min="0" name="qty" class="qty-input" value="1" onblur="handleQtyChange(this)" oninput="calculateTotal()" required style="width:80px; padding:4px;">
+            </td>
+            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                <select name="uomId" class="uom-select" onchange="handleUomChange(this)" required style="padding:4px;">
+                    <option value="">-- UOM --</option>
+                    <option th:each="u : ${uoms}" th:value="${u.id}" th:text="${u.code}"></option>
+                </select>
+            </td>
+            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                <input type="hidden" name="price" class="price-input" value="">
+                <input type="hidden" name="basePrice" class="base-price-input" value="">
+                <input type="hidden" name="taxRate" class="tax-rate-input" value="">
+                <input type="hidden" name="priceSource" class="price-source-input" value="PRICE_LIST">
+                <input type="text" class="price-display" value="" inputmode="decimal" aria-label="Harga satuan" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
+                <div class="condition-info" style="font-size:11px; color:#64748b;"></div>
+            </td>
+            <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;">Rp 0</td>
+            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
+                <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✕</button>
+            </td>
+        </tr>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
         // ==================================================
         // KONSTANTA & UTILITAS HARGA (FORMAT INDONESIA)
         // ==================================================
@@ -480,244 +704,6 @@
             const form = document.querySelector('form');
             if (form) form.addEventListener('submit', validateBeforeSubmit);
         });
-    </script>
-    <meta name="ui-guard" content="true">
-    <meta name="ui-readonly" th:attr="content=${uiReadOnly ?: false}" content="false">
-    <meta name="ui-canwrite" th:attr="content=${uiCanWrite ?: true}" content="true">
-    <script>
-        document.addEventListener('DOMContentLoaded', function(){
-            function m(n){ var e=document.querySelector('meta[name="'+n+'"]'); return e ? e.getAttribute('content') : null; }
-            if (m('ui-readonly') !== 'true' && m('ui-canwrite') !== 'false') return;
-            document.querySelectorAll('form[data-ui-mutate], button[type="submit"], button[data-ui-mutate]').forEach(function(el){
-                if (el.matches('button')) { el.disabled = true; el.setAttribute('aria-disabled','true'); }
-                else { el.classList.add('ui-blocked'); }
-            });
-        });
-    </script>
-</head>
-<body style="display:flex; margin:0; font-family:system-ui,sans-serif; background:#f1f5f9;">
-
-    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
-
-    <main style="flex:1; padding:32px;">
-
-        <!-- ========================================================= -->
-        <!-- MODE VIEW (HANYA BACA)                                    -->
-        <!-- ========================================================= -->
-        <div th:if="${isView != null and isView}">
-            <div style="background:#fff; padding:24px; border-radius:12px; margin-bottom:24px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-                <h2 style="margin-top:0; font-size:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">Informasi PO</h2>
-                <table style="width:100%; max-width:600px; border-collapse:collapse;">
-                    <tr><td style="padding:8px 0; color:#64748b; width:150px;">No. PO</td><td style="font-weight:bold;" th:text="${poDocNo}">-</td></tr>
-                    <tr><td style="padding:8px 0; color:#64748b;">Tanggal</td><td th:text="${@dateFmt.format(poDate)}">-</td></tr>
-                    <tr><td style="padding:8px 0; color:#64748b;">Supplier</td><td th:text="${poSupplierName}">-</td></tr>
-                    <tr><td style="padding:8px 0; color:#64748b;">Status</td><td th:text="${poStatus}">-</td></tr>
-                    <tr><td style="padding:8px 0; color:#64748b;">Tipe Pajak</td><td th:text="${poTaxType}">-</td></tr>
-                    <tr><td style="padding:8px 0; color:#64748b;">Remarks</td><td th:text="${poRemarks}">-</td></tr>
-                </table>
-            </div>
-
-            <div style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-                <h2 style="margin-top:0; font-size:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">Detail Items</h2>
-                <table style="width:100%; border-collapse:collapse; margin-top:16px;">
-                    <thead>
-                        <tr style="background:#f8fafc; text-align:left;">
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Kode</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Nama Barang</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Qty</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">UOM</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Harga</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;">Subtotal</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="d : ${existingDetails}">
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.itemCode}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.itemName}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="${@qtyDisplay.format(d.qty)}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="${d.uomCode}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(d.price, 1, 'COMMA', 0, 'POINT')}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 0, 'POINT')}">-</td>
-                        </tr>
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td colspan="5" style="padding:12px 12px 4px 12px; text-align:right; color:#64748b;">DPP (Subtotal):</td>
-                            <td style="padding:12px 12px 4px 12px; text-align:right; color:#64748b;" th:text="'Rp ' + ${#numbers.formatDecimal(poTotal - poTaxAmount, 1, 'COMMA', 0, 'POINT')}">-</td>
-                        </tr>
-                        <tr>
-                            <td colspan="5" style="padding:4px 12px 12px 12px; text-align:right; color:#64748b;">PPN:</td>
-                            <td style="padding:4px 12px 12px 12px; text-align:right; color:#64748b;" th:text="'Rp ' + ${#numbers.formatDecimal(poTaxAmount, 1, 'COMMA', 0, 'POINT')}">-</td>
-                        </tr>
-                        <tr style="background:#f8fafc; font-weight:bold; border-top:1px solid #e2e8f0;">
-                            <td colspan="5" style="padding:12px; text-align:right;">Total Akhir:</td>
-                            <td style="padding:12px; color:#059669; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(poTotal, 1, 'COMMA', 0, 'POINT')}">-</td>
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
-            <div style="margin-top:24px;">
-                <a th:href="@{/ui/purchasing/po}" style="padding:10px 24px; background:#64748b; color:#fff; text-decoration:none; border-radius:8px;">Kembali</a>
-            </div>
-        </div>
-
-        <!-- ========================================================= -->
-        <!-- MODE EDIT / CREATE (FORM INPUT)                           -->
-        <!-- ========================================================= -->
-        <div th:if="${isView == null or !isView}">
-            <h2 style="margin-top:0;" th:text="${isNew != null and isNew} ? 'New Purchase Order' : 'Edit Purchase Order'">Form PO</h2>
-
-            <form data-ui-mutate th:action="${isNew != null and isNew} ? @{/ui/purchasing/po} : @{/ui/purchasing/po/{id}(id=${poId})}" method="post" style="background:#fff; padding:24px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.1);">
-
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px;">
-                    <!-- Sumber PO (khusus New) -->
-                    <div th:if="${isNew}">
-                        <label style="font-weight:600; color:#555;">Sumber PO:</label>
-                        <select name="poSource" id="poSource" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="togglePrSelection()">
-                            <option value="DIRECT" th:selected="${prId == null}">Direct PO (Tanpa PR)</option>
-                            <option value="FROM_PR" th:selected="${prId != null}">Dari Purchase Request (PR)</option>
-                        </select>
-                    </div>
-
-                    <!-- Pilihan PR -->
-                    <div id="prSelectionDiv" th:if="${isNew}" th:style="${prId != null} ? 'display:block;' : 'display:none;'">
-                        <label style="font-weight:600; color:#555;">Pilih PR:</label>
-                        <select name="prId" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="loadPrDetails(this.value)">
-                            <option value="">-- Pilih PR --</option>
-                            <option th:each="pr : ${availablePrs}" th:value="${pr.id}" th:text="${pr.docNo}" th:selected="${pr.id == prId}"></option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label style="font-weight:600; color:#555;">Supplier:</label>
-                        <select name="supplierId" id="supplierSelect" required style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="refreshAllPrices()">
-                            <option value="">-- Pilih Supplier --</option>
-                            <option th:each="s : ${suppliers}" th:value="${s.id}" th:text="${s.name}" th:selected="${!isNew and s.id == poSupplierId}"></option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="font-weight:600; color:#555;">Tanggal:</label>
-                        <input type="date" name="docDate" th:value="${isNew != null and isNew ? #temporals.format(today, 'yyyy-MM-dd') : #temporals.format(poDate, 'yyyy-MM-dd')}" required style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="refreshAllPrices()">
-                    </div>
-                    <div>
-                        <label style="font-weight:600; color:#555;">Mata Uang:</label>
-                        <select name="currency" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;">
-                            <option value="IDR" th:selected="${isNew or poCurrency == 'IDR'}">IDR</option>
-                            <option value="USD" th:selected="${!isNew and poCurrency == 'USD'}">USD</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label style="font-weight:600; color:#555;">Tipe Pajak:</label>
-                        <select name="taxType" id="taxTypeSelect" style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; margin-top:4px;" onchange="calculateTotal()">
-                            <option value="NO_TAX" th:selected="${isNew or poTaxType == 'NO_TAX'}">Tanpa PPN (0%)</option>
-                            <option value="EXCLUDE" th:selected="${!isNew and poTaxType == 'EXCLUDE'}">PPN 11% (Exclude)</option>
-                            <option value="INCLUDE" th:selected="${!isNew and poTaxType == 'INCLUDE'}">PPN 11% (Include)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div style="margin-bottom:16px;">
-                    <label style="font-weight:600; color:#555;">Remarks:</label>
-                    <textarea name="remarks" th:text="${isNew} ? '' : ${poRemarks}" style="width:100%; height:80px; padding:12px; border:1px solid #ddd; border-radius:4px; resize:vertical; margin-top:4px;"></textarea>
-                </div>
-
-                <!-- Tabel Input Barang -->
-                <h3>Detail Items</h3>
-                <button type="button" onclick="addRow()" style="margin-bottom:12px; padding:8px 16px; background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer;">+ Tambah Item (Direct)</button>
-                <table style="width:100%; border-collapse:collapse; margin-bottom:24px;">
-                    <thead>
-                        <tr style="background:#f8fafc; text-align:left;">
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; width:35%;">Barang</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Qty</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">UOM</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Harga</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0;">Subtotal</th>
-                            <th style="padding:12px; border-bottom:1px solid #e2e8f0; width:50px;"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="itemTableBody">
-                        <!-- Baris existing (mode edit) -->
-                        <tr class="item-row" th:each="d : ${existingDetails}" th:if="${isView == null or !isView}">
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                                <select name="itemId" class="item-select" onchange="handleItemChange(this)" required style="width:100%; padding:6px;">
-                                    <option value="">-- Pilih Barang --</option>
-                                    <option th:each="i : ${items}" th:value="${i.id}" th:text="${i.code + ' - ' + i.name}" th:selected="${i.id == d.itemId}"></option>
-                                </select>
-                            </td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                                <input type="number" step="any" min="0" name="qty" class="qty-input" th:value="${d.qty}" onblur="handleQtyChange(this)" oninput="calculateTotal()" required style="width:80px; padding:4px;">
-                            </td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                                <select name="uomId" class="uom-select" onchange="handleUomChange(this)" required style="padding:4px;">
-                                    <option value="">-- UOM --</option>
-                                    <option th:each="u : ${uoms}" th:value="${u.id}" th:text="${u.code}" th:selected="${u.id == d.uomId}"></option>
-                                </select>
-                            </td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                                <input type="hidden" name="price" class="price-input" th:value="${d.price}">
-                                <input type="hidden" name="basePrice" class="base-price-input" value="">
-                                <input type="hidden" name="taxRate" class="tax-rate-input" value="">
-                                <input type="hidden" name="priceSource" class="price-source-input" th:value="${d.priceSource ?: 'PRICE_LIST'}">
-                                <input type="text" class="price-display" inputmode="decimal" aria-label="Harga satuan" th:value="${#numbers.formatDecimal(d.price, 1, 'POINT', 2, 'COMMA')}" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
-                                <div class="condition-info" style="font-size:11px; color:#64748b;" th:text="${d.conditionType ?: 'PB00'}"></div>
-                            </td>
-                            <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;" th:text="'Rp ' + ${#numbers.formatDecimal(d.subtotal, 1, 'COMMA', 0, 'POINT')}">-</td>
-                            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                                <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✕</button>
-                            </td>
-                        </tr>
-                        <!-- Baris kosong ditangani JavaScript (toggleEmptyRow) -->
-                    </tbody>
-                </table>
-
-                <div style="display:flex; justify-content:flex-end; margin-bottom:24px;">
-                    <table style="width:300px; border-collapse:collapse;">
-                        <tr><td style="padding:8px; color:#64748b;">Total Subtotal (DPP):</td><td id="totalSubtotalDisplay" style="padding:8px; text-align:right;">Rp 0</td></tr>
-                        <tr><td style="padding:8px; color:#64748b;">Total PPN:</td><td id="totalTaxDisplay" style="padding:8px; text-align:right;">Rp 0</td></tr>
-                        <tr style="border-top:1px solid #e2e8f0; font-weight:bold;"><td style="padding:8px;">Total Akhir:</td><td id="totalAkhirDisplay" style="padding:8px; text-align:right; color:#059669;">Rp 0</td></tr>
-                    </table>
-                </div>
-
-                <div style="display:flex; justify-content:flex-end; gap:16px; border-top:1px solid #e2e8f0; padding-top:24px;">
-                    <a th:href="@{/ui/purchasing/po}" style="padding:12px 24px; background:#64748b; color:#fff; text-decoration:none; border-radius:4px; font-weight:bold;">Cancel</a>
-                    <button data-ui-mutate type="submit" style="padding:12px 24px; background:#2563eb; color:#fff; border:none; border-radius:4px; font-weight:bold; cursor:pointer;" th:text="${isNew} ? 'Save PO' : 'Update PO'">Save</button>
-                </div>
-            </form>
-        </div>
-
-    </main>
-
-    <!-- Template baris baru (dipakai createRow) -->
-    <template id="itemRowTemplate">
-        <tr>
-            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                <select name="itemId" class="item-select" onchange="handleItemChange(this)" required style="width:100%; padding:6px;">
-                    <option value="">-- Pilih Barang --</option>
-                    <option th:each="i : ${items}" th:value="${i.id}" th:text="${i.code + ' - ' + i.name}"></option>
-                </select>
-            </td>
-            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                <input type="number" step="any" min="0" name="qty" class="qty-input" value="1" onblur="handleQtyChange(this)" oninput="calculateTotal()" required style="width:80px; padding:4px;">
-            </td>
-            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                <select name="uomId" class="uom-select" onchange="handleUomChange(this)" required style="padding:4px;">
-                    <option value="">-- UOM --</option>
-                    <option th:each="u : ${uoms}" th:value="${u.id}" th:text="${u.code}"></option>
-                </select>
-            </td>
-            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                <input type="hidden" name="price" class="price-input" value="">
-                <input type="hidden" name="basePrice" class="base-price-input" value="">
-                <input type="hidden" name="taxRate" class="tax-rate-input" value="">
-                <input type="hidden" name="priceSource" class="price-source-input" value="PRICE_LIST">
-                <input type="text" class="price-display" value="" inputmode="decimal" aria-label="Harga satuan" oninput="handlePriceInput(this)" onblur="formatPriceDisplay(this)" style="width:145px; padding:4px; text-align:right;">
-                <div class="condition-info" style="font-size:11px; color:#64748b;"></div>
-            </td>
-            <td class="subtotal-cell" style="padding:12px; border-bottom:1px solid #e2e8f0;">Rp 0</td>
-            <td style="padding:12px; border-bottom:1px solid #e2e8f0;">
-                <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✕</button>
-            </td>
-        </tr>
-    </template>
+</script>
 </body>
 </html>
