@@ -39,6 +39,13 @@
                             <option th:each="w : ${warehouses}" th:value="${w.id}" th:text="${w.name}"
                                     th:selected="${w.id == returnDoc.warehouseId}"></option>
                         </select>
+
+                        <label>Pajak (PPN 11%)</label>
+                        <select name="taxType" id="taxType">
+                            <option value="EXCLUDE" th:selected="${(returnDoc.taxType ?: 'EXCLUDE') == 'EXCLUDE'}">Exclude — harga belum termasuk pajak</option>
+                            <option value="INCLUDE" th:selected="${returnDoc.taxType == 'INCLUDE'}">Include — harga sudah termasuk pajak</option>
+                            <option value="NONE" th:selected="${returnDoc.taxType == 'NONE'}">No Tax — tanpa pajak</option>
+                        </select>
                     </div>
 
                     <table data-erp-list class="erp-table" id="returnLines" style="margin:16px 0;">
@@ -47,8 +54,8 @@
                             <th style="width:40px;">No</th>
                             <th>Item</th>
                             <th>UoM</th>
-                            <th style="width:130px;">Qty</th>
-                            <th style="width:150px;">Harga</th>
+                            <th style="width:110px;">Qty</th>
+                            <th style="width:170px;">Harga</th>
                             <th style="width:150px; text-align:right;">Total</th>
                             <th style="width:60px;"></th>
                         </tr>
@@ -67,8 +74,12 @@
                                 </select>
                             </td>
                             <td><input type="number" name="qtys" step="0.0001" min="0.0001" value="1" required style="text-align:right;"></td>
-                            <td><input type="number" name="prices" step="0.01" min="0" value="0" required style="text-align:right;"></td>
-                            <td style="text-align:right;">0,00</td>
+                            <td>
+                                <input type="number" name="prices" step="0.01" min="0" value="0" class="price-input" style="display:none;">
+                                <input type="text" class="price-display" inputmode="numeric" placeholder="0"
+                                       value="0" style="text-align:right; width:100%;">
+                            </td>
+                            <td style="text-align:right;" class="line-total">0</td>
                             <td style="text-align:center;"><button type="button" class="erp-btn-sm" onclick="removeRow(this)">X</button></td>
                         </tr>
                         <tr th:each="itemId, iter : ${returnDoc.itemIds}" class="line-row">
@@ -88,14 +99,36 @@
                             </td>
                             <td><input type="number" name="qtys" step="0.0001" min="0.0001"
                                        th:value="${#lists.size(returnDoc.qtys) > iter.index ? returnDoc.qtys[iter.index] : 1}" required style="text-align:right;"></td>
-                            <td><input type="number" name="prices" step="0.01" min="0"
-                                       th:value="${#lists.size(returnDoc.prices) > iter.index ? returnDoc.prices[iter.index] : 0}" required style="text-align:right;"></td>
-                            <td style="text-align:right;">0,00</td>
+                            <td>
+                                <input type="number" name="prices" step="0.01" min="0" class="price-input"
+                                       th:value="${#lists.size(returnDoc.prices) > iter.index ? returnDoc.prices[iter.index] : 0}" style="display:none;">
+                                <input type="text" class="price-display" inputmode="numeric" placeholder="0"
+                                       th:value="${#lists.size(returnDoc.prices) > iter.index ? returnDoc.prices[iter.index] : 0}"
+                                       style="text-align:right; width:100%;">
+                            </td>
+                            <td style="text-align:right;" class="line-total">0</td>
                             <td style="text-align:center;"><button type="button" class="erp-btn-sm" onclick="removeRow(this)">X</button></td>
                         </tr>
                         </tbody>
                     </table>
                     <button type="button" class="erp-btn" onclick="addRow()" style="margin-bottom:16px;">+ Insert Baris</button>
+
+                    <div style="margin-bottom:20px; max-width:380px; margin-left:auto;">
+                        <table style="width:100%; font-size:14px;">
+                            <tr>
+                                <td style="padding:4px 8px; color:#475569;">Subtotal (DPP)</td>
+                                <td style="padding:4px 8px; text-align:right; font-variant-numeric:tabular-nums;" id="sumDpp">Rp 0</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:4px 8px; color:#475569;" id="taxLabel">PPN 11%</td>
+                                <td style="padding:4px 8px; text-align:right; font-variant-numeric:tabular-nums;" id="sumTax">Rp 0</td>
+                            </tr>
+                            <tr style="border-top:1px solid #e2e8f0;">
+                                <td style="padding:6px 8px; font-weight:bold;">Total</td>
+                                <td style="padding:6px 8px; text-align:right; font-weight:bold; font-variant-numeric:tabular-nums;" id="sumTotal">Rp 0</td>
+                            </tr>
+                        </table>
+                    </div>
 
                     <div style="margin-bottom:20px;">
                         <label>Remarks:</label>
@@ -113,19 +146,129 @@
     </main>
 </div>
 <script>
+// ===== Format angka (pemisah ribuan id-ID) =====
+function parseNumber(str) {
+    if (str === null || str === undefined) return 0;
+    const cleaned = String(str).trim().replace(/\s/g, '');
+    if (cleaned === '') return 0;
+    // Terima format 1.234.567,89 maupun 1234567.89
+    let t = cleaned;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    const n = Number(t);
+    return Number.isFinite(n) ? n : 0;
+}
+
+function formatNumber(n) {
+    return Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function rowQty(row) {
+    const q = row.querySelector('input[name="qtys"]');
+    return q ? (parseFloat(q.value) || 0) : 0;
+}
+
+function rowPrice(row) {
+    const p = row.querySelector('input.price-input');
+    return p ? (parseFloat(p.value) || 0) : 0;
+}
+
+// ===== Hitung total baris + ringkasan per mode pajak =====
+const TAX_RATE = 0.11;
+
+function taxMode() {
+    const sel = document.getElementById('taxType');
+    return sel ? sel.value : 'EXCLUDE';
+}
+
+function recalcRow(row) {
+    const total = rowQty(row) * rowPrice(row);
+    row.querySelector('.line-total').textContent = formatNumber(total);
+}
+
+function recalcAll() {
+    let linesTotal = 0;
+    document.querySelectorAll('#returnLines tbody .line-row').forEach(function(row) {
+        recalcRow(row);
+        linesTotal += rowQty(row) * rowPrice(row);
+    });
+
+    let dpp, tax, grand;
+    const taxLabel = document.getElementById('taxLabel');
+    if (taxMode() === 'INCLUDE') {
+        // Harga baris sudah termasuk PPN 11%: DPP = total / 1,11
+        grand = linesTotal;
+        dpp = grand / (1 + TAX_RATE);
+        tax = grand - dpp;
+        taxLabel.textContent = 'PPN 11% (sudah termasuk di harga)';
+    } else if (taxMode() === 'NONE') {
+        dpp = linesTotal;
+        tax = 0;
+        grand = linesTotal;
+        taxLabel.textContent = 'PPN 11% (tanpa pajak)';
+    } else {
+        dpp = linesTotal;
+        tax = linesTotal * TAX_RATE;
+        grand = linesTotal + tax;
+        taxLabel.textContent = 'PPN 11%';
+    }
+    document.getElementById('sumDpp').textContent = 'Rp ' + formatNumber(dpp);
+    document.getElementById('sumTax').textContent = 'Rp ' + formatNumber(tax);
+    document.getElementById('sumTotal').textContent = 'Rp ' + formatNumber(grand);
+}
+
+document.getElementById('taxType').addEventListener('change', recalcAll);
+
+// Sinkronkan tampilan harga terformat <-> nilai mentah utk server.
+function bindPriceDisplay(display) {
+    display.addEventListener('input', function() {
+        // Selama mengetik, simpan nilai mentah tanpa memformat (biar enak diedit).
+        const raw = parseNumber(display.value);
+        display.closest('td').querySelector('input.price-input').value = raw;
+        recalcAll();
+    });
+    display.addEventListener('blur', function() {
+        display.value = formatNumber(parseNumber(display.value));
+    });
+}
+
+function bindQty(qty) {
+    qty.addEventListener('input', recalcAll);
+}
+
+document.querySelectorAll('#returnLines .price-display').forEach(bindPriceDisplay);
+document.querySelectorAll('#returnLines input[name="qtys"]').forEach(bindQty);
+
+// Format awal saat halaman dibuka (termasuk mode edit dgn data tersimpan).
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('#returnLines .line-row').forEach(function(row) {
+        const display = row.querySelector('.price-display');
+        if (display) display.value = formatNumber(parseNumber(display.value));
+    });
+    recalcAll();
+});
+
 function addRow() {
     const tbody = document.querySelector('#returnLines tbody');
     const row = tbody.querySelector('.line-row').cloneNode(true);
     row.querySelectorAll('select').forEach(s => { s.selectedIndex = 0; s.required = true; });
     row.querySelectorAll('input[type="number"]').forEach(i => { i.required = true; });
+    row.querySelector('input.price-input').value = 0;
+    const display = row.querySelector('.price-display');
+    display.value = 0;
+    bindPriceDisplay(display);
+    const qty = row.querySelector('input[name="qtys"]');
+    qty.value = 1;
+    bindQty(qty);
     tbody.appendChild(row);
     renumber();
+    recalcAll();
 }
 function removeRow(button) {
     const tbody = document.querySelector('#returnLines tbody');
     if (tbody.querySelectorAll('.line-row').length <= 1) { alert('Minimal 1 item retur.'); return; }
     button.closest('tr').remove();
     renumber();
+    recalcAll();
 }
 function renumber() {
     document.querySelectorAll('#returnLines tbody .line-row').forEach((row, index) => {
@@ -147,7 +290,7 @@ async function fetchItemPrice(itemId, uomId) {
 
 async function autofillPrice(row, itemId, uomId) {
     if (!itemId) return;
-    const priceInput = row.querySelector('input[name="prices"]');
+    const priceInput = row.querySelector('input.price-input');
     if (!priceInput) return;
 
     // 1) Cari harga utk kombinasi item + UoM yang dipilih.
@@ -165,6 +308,9 @@ async function autofillPrice(row, itemId, uomId) {
     if (!data) return;
 
     priceInput.value = parseFloat(data.price) || 0;
+    const display = row.querySelector('.price-display');
+    if (display) display.value = formatNumber(priceInput.value);
+    recalcAll();
 }
 
 document.querySelector('#returnLines').addEventListener('change', function(e) {

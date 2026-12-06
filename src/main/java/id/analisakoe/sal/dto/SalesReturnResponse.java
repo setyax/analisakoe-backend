@@ -17,6 +17,7 @@ public record SalesReturnResponse(
     Long warehouseId,
     BigDecimal totalAmount,
     BigDecimal taxAmount,
+    String taxType,
     String status,
     String remarks,
     List<Line> lines
@@ -36,6 +37,7 @@ public record SalesReturnResponse(
         return new SalesReturnResponse(
             e.getId(), e.getDocNo(), e.getDocDate(), e.getCustomerId(), customerName,
             e.getSalesInvoiceId(), e.getWarehouseId(), e.getTotalAmount(), e.getTaxAmount(),
+            e.getTaxType() == null ? "EXCLUDE" : e.getTaxType(),
             e.getStatus(), e.getRemarks(), lines);
     }
 

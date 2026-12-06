@@ -166,6 +166,7 @@ public class UiSalesReturnController {
             form.setSalesInvoiceId(r.salesInvoiceId());
             form.setWarehouseId(r.warehouseId());
             form.setRemarks(r.remarks());
+            form.setTaxType(r.taxType() == null ? "EXCLUDE" : r.taxType());
             for (SalesReturnResponse.Line l : r.lines()) {
                 form.getItemIds().add(l.itemId());
                 form.getUomIds().add(l.uomId());
@@ -284,7 +285,7 @@ public class UiSalesReturnController {
                 form.getQtys().get(i), form.getPrices().get(i)));
         }
         return new SalesReturnRequest(form.getDocDate(), form.getCustomerId(), form.getSalesInvoiceId(),
-            form.getWarehouseId(), form.getRemarks(), lines);
+            form.getWarehouseId(), form.getRemarks(), form.getTaxType(), lines);
     }
 
     private String formView(HttpSession session, Model model, SalesReturnFormData form,
@@ -335,6 +336,7 @@ public class UiSalesReturnController {
         private Long warehouseId;
 
         private String remarks;
+        private String taxType = "EXCLUDE";
         private List<Long> itemIds = new ArrayList<>();
         private List<Long> uomIds = new ArrayList<>();
         private List<BigDecimal> qtys = new ArrayList<>();
@@ -354,6 +356,8 @@ public class UiSalesReturnController {
         public void setWarehouseId(Long v) { this.warehouseId = v; }
         public String getRemarks() { return remarks; }
         public void setRemarks(String v) { this.remarks = v; }
+        public String getTaxType() { return taxType; }
+        public void setTaxType(String v) { this.taxType = v; }
         public List<Long> getItemIds() { return itemIds; }
         public void setItemIds(List<Long> v) { this.itemIds = v; }
         public List<Long> getUomIds() { return uomIds; }

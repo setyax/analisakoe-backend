@@ -273,7 +273,6 @@ public class SalesReturnService {
 
         hdr.getDetails().clear();
         BigDecimal total = BigDecimal.ZERO;
-        BigDecimal tax = BigDecimal.ZERO;
         for (ValidatedLine l : validated) {
             SalesReturnDtl d = new SalesReturnDtl();
             d.setItemId(l.itemId());
@@ -284,10 +283,37 @@ public class SalesReturnService {
             d.setTotal(lineTotal);
             hdr.addDetail(d);
             total = total.add(lineTotal);
-            tax = tax.add(lineTotal.multiply(TAX_RATE));
         }
-        hdr.setTotalAmount(total.add(tax));
+
+        // Mode pajak: EXCLUDE (harga belum termasuk pajak), INCLUDE (harga sudah
+        // termasuk pajak), NONE (tanpa pajak). Sesuai pola tax_type di Sales Invoice.
+        String taxType = normalizeTaxType(req.taxType());
+        BigDecimal tax = BigDecimal.ZERO;
+        BigDecimal grandTotal;
+        if ("INCLUDE".equals(taxType)) {
+            // Harga baris sudah termasuk PPN: DPP = total / 1,11; PPN = total - DPP.
+            BigDecimal dpp = total.divide(BigDecimal.ONE.add(TAX_RATE), 2, java.math.RoundingMode.HALF_UP);
+            tax = total.subtract(dpp);
+            grandTotal = total;
+        } else if ("NONE".equals(taxType)) {
+            grandTotal = total;
+        } else {
+            taxType = "EXCLUDE";
+            tax = total.multiply(TAX_RATE);
+            grandTotal = total.add(tax);
+        }
+        hdr.setTaxType(taxType);
+        hdr.setTotalAmount(grandTotal);
         hdr.setTaxAmount(tax);
+    }
+
+    private String normalizeTaxType(String v) {
+        if (v == null || v.isBlank()) return "EXCLUDE";
+        return switch (v.trim().toUpperCase()) {
+            case "INCLUDE" -> "INCLUDE";
+            case "NONE", "NOTAX", "NO_TAX" -> "NONE";
+            default -> "EXCLUDE";
+        };
     }
 
     private void requireCustomer(Long tenantId, Long companyId, Long id) {

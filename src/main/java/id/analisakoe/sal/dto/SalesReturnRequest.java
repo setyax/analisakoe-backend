@@ -30,10 +30,18 @@ public record SalesReturnRequest(
     @Size(max = 2000, message = "Remarks maksimal 2000 karakter")
     String remarks,
 
+    /** EXCLUDE (harga belum termasuk pajak) | INCLUDE (harga sudah termasuk pajak) | NONE (tanpa pajak). */
+    String taxType,
+
     @NotEmpty(message = "Minimal 1 item retur")
     @Valid
     List<Line> lines
 ) {
+    /** Kompatibilitas pemanggil lama tanpa taxType. */
+    public SalesReturnRequest(LocalDate docDate, Long customerId, Long salesInvoiceId,
+                              Long warehouseId, String remarks, List<Line> lines) {
+        this(docDate, customerId, salesInvoiceId, warehouseId, remarks, "EXCLUDE", lines);
+    }
     public record Line(
         @NotNull(message = "Item wajib")
         @Positive(message = "Item tidak valid")

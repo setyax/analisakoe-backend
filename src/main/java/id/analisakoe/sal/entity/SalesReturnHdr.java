@@ -18,6 +18,7 @@ public class SalesReturnHdr {
     @Column(name = "warehouse_id") private Long warehouseId;
     @Column(name = "total_amount") private BigDecimal totalAmount;
     @Column(name = "tax_amount") private BigDecimal taxAmount;
+    @Column(name = "tax_type", length = 20) private String taxType;
     private String status;
     private String remarks;
     @Column(name = "created_at") private OffsetDateTime createdAt;
@@ -38,6 +39,7 @@ public class SalesReturnHdr {
     public Long getWarehouseId() { return warehouseId; } public void setWarehouseId(Long v) { this.warehouseId = v; }
     public BigDecimal getTotalAmount() { return totalAmount; } public void setTotalAmount(BigDecimal v) { this.totalAmount = v; }
     public BigDecimal getTaxAmount() { return taxAmount; } public void setTaxAmount(BigDecimal v) { this.taxAmount = v; }
+    public String getTaxType() { return taxType; } public void setTaxType(String v) { this.taxType = v; }
     public String getStatus() { return status; } public void setStatus(String v) { this.status = v; }
     public String getRemarks() { return remarks; } public void setRemarks(String v) { this.remarks = v; }
     public List<SalesReturnDtl> getDetails() { return details; }
