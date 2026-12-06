@@ -392,6 +392,15 @@
                     if (el.matches('input, select, textarea, button')) {
                         el.disabled = true;
                         el.setAttribute('aria-disabled', 'true');
+                    } else if (el.matches('form')) {
+                        // Form tetap terlihat: kontrol dinonaktifkan, tombol submit disembunyikan.
+                        el.querySelectorAll('input, select, textarea, button').forEach(function(c){
+                            c.disabled = true;
+                            c.setAttribute('aria-disabled', 'true');
+                        });
+                        el.querySelectorAll('button[type="submit"]').forEach(function(b){
+                            b.classList.add('ui-blocked');
+                        });
                     } else {
                         el.classList.add('ui-blocked');
                     }
