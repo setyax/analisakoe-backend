@@ -62,6 +62,9 @@ public class UiBatchProcessController {
             Long accBebanDep   = getCoaIdByCode("6199");
             Long accAkumDep    = getCoaIdByCode("1491");
             Long accBankCA     = getCoaIdByCode("1102");
+            Long accModal      = getCoaIdByCode("3101");
+            Long accOtherIncome = getCoaIdByCode("4103");
+            Long accBebanUmum  = getCoaIdByCode("6102");
 
             // 1. AR
             List<Object[]> arList = em.createNativeQuery(
@@ -79,8 +82,10 @@ public class UiBatchProcessController {
                 insertJournalLine(hdrId, accPiutang, total, BigDecimal.ZERO, "Piutang - SI #" + id);
                 insertJournalLine(hdrId, accPendapatan, BigDecimal.ZERO, dpp, "Pendapatan - SI #" + id);
                 if (tax.compareTo(BigDecimal.ZERO) > 0 && accPPN != null) insertJournalLine(hdrId, accPPN, BigDecimal.ZERO, tax, "PPN - SI #" + id);
-                em.createNativeQuery("UPDATE sal.sales_invoice_hdr SET status = 'POSTED' " +
-                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                em.createNativeQuery("""
+    UPDATE sal.sales_invoice_hdr SET status = 'POSTED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                     .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
                 countAR++;
             }
@@ -97,8 +102,10 @@ public class UiBatchProcessController {
                 Long hdrId = createJournalHeader("JRN-AP-" + id, "PURCHASE", "Auto-Journal PI #" + id, "PURCHASE_INVOICE", id);
                 insertJournalLine(hdrId, accPersediaan, total, BigDecimal.ZERO, "Persediaan - PI #" + id);
                 insertJournalLine(hdrId, accHutang, BigDecimal.ZERO, total, "Hutang - PI #" + id);
-                em.createNativeQuery("UPDATE pur.purchase_invoice_hdr SET status = 'POSTED' " +
-                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                em.createNativeQuery("""
+    UPDATE pur.purchase_invoice_hdr SET status = 'POSTED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                     .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
                 countAP++;
             }
@@ -110,8 +117,10 @@ public class UiBatchProcessController {
                 .setParameter("tenantId", tenantId).setParameter("compId", compId).getResultList();
             for (Object row : inList) {
                 Long id = ((Number) row).longValue();
-                em.createNativeQuery("UPDATE inv.transaction_header SET status = 'POSTED' " +
-                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                em.createNativeQuery("""
+    UPDATE inv.transaction_header SET status = 'POSTED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                     .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
                 countIN++;
             }
@@ -150,8 +159,10 @@ public class UiBatchProcessController {
                     countOUT++;
                 }
                 
-                em.createNativeQuery("UPDATE inv.transaction_header SET status = 'POSTED' " +
-                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                em.createNativeQuery("""
+    UPDATE inv.transaction_header SET status = 'POSTED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                     .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
             }
 
@@ -172,14 +183,18 @@ public class UiBatchProcessController {
                     insertJournalLine(hdrId, accBebanDep, depAmt, BigDecimal.ZERO, "Beban Depresiasi - Asset #" + assetId);
                     insertJournalLine(hdrId, accAkumDep, BigDecimal.ZERO, depAmt, "Akumulasi Depresiasi - Asset #" + assetId);
 
-                    em.createNativeQuery("UPDATE fin.asset_master SET accumulated_depreciation = accumulated_depreciation + :amt, book_value = book_value - :amt " +
-                            "WHERE id = :assetId AND tenant_id = :tenantId AND company_id = :compId")
+                    em.createNativeQuery("""
+    UPDATE fin.asset_master SET accumulated_depreciation = accumulated_depreciation + :amt, book_value = book_value - :amt
+    WHERE id = :assetId AND tenant_id = :tenantId AND company_id = :compId
+    """)
                         .setParameter("amt", depAmt).setParameter("assetId", assetId)
                         .setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
 
-                    em.createNativeQuery("UPDATE fin.asset_depreciation_log SET status = 'POSTED' " +
-                            "WHERE id = :logId AND asset_id IN " +
-                            "(SELECT id FROM fin.asset_master WHERE tenant_id = :tenantId AND company_id = :compId)")
+                    em.createNativeQuery("""
+    UPDATE fin.asset_depreciation_log SET status = 'POSTED'
+    WHERE id = :logId AND asset_id IN
+    (SELECT id FROM fin.asset_master WHERE tenant_id = :tenantId AND company_id = :compId)
+    """)
                         .setParameter("logId", logId)
                         .setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
                     countFA++;
@@ -187,27 +202,73 @@ public class UiBatchProcessController {
             }
 
             // 6. Kas/Bank (CA)
-            if (accBankCA != null && accPiutang != null && accHutang != null) {
+            // Hanya proses trx kas/bank yang belum memiliki jurnal POSTED (idempoten), dan
+            // pilih akun lawan sesuai sifat transaksi — BUKAN selalu Piutang/Hutang:
+            //   IN  + customer_id            -> Cr Piutang Usaha (pelunasan customer)
+            //   IN  + remarks "modal"        -> Cr Modal Disetor (3101)
+            //   IN  lainnya                  -> Cr Pendapatan Lain-lain (4103)
+            //   OUT + supplier_id            -> Dr Hutang Usaha (pelunasan supplier)
+            //   OUT lainnya (expense, dll.)  -> Dr Beban (6102); expense flow sudah
+            //                                    menjurnal sendiri, jadi biasanya ter-skip.
+            if (accBankCA != null) {
                 List<Object[]> caList = em.createNativeQuery(
-                    "SELECT id, amount, trx_type, remarks FROM fin.cash_bank_trx " +
-                    "WHERE tenant_id = :tenantId AND company_id = :compId AND UPPER(TRIM(status)) = 'CONFIRMED'")
+                    "SELECT c.id, c.amount, c.trx_type, c.remarks, c.customer_id, c.supplier_id " +
+                    "FROM fin.cash_bank_trx c " +
+                    "WHERE c.tenant_id = :tenantId AND c.company_id = :compId AND UPPER(TRIM(c.status)) = 'CONFIRMED' " +
+                    "AND NOT EXISTS (SELECT 1 FROM fin.journal_hdr j " +
+                    "                WHERE j.ref_type = 'CASH_BANK' AND j.ref_id = c.id AND j.status = 'POSTED')")
                     .setParameter("tenantId", tenantId).setParameter("compId", compId).getResultList();
                 for (Object[] row : caList) {
                     Long id = ((Number) row[0]).longValue();
                     BigDecimal amt = (BigDecimal) row[1];
                     String type = (String) row[2];
-                    String rem = (String) row[3];
+                    String rem = row[3] != null ? row[3].toString() : "";
+                    Long customerId = row[4] != null ? ((Number) row[4]).longValue() : null;
+                    Long supplierId = row[5] != null ? ((Number) row[5]).longValue() : null;
 
                     Long hdrId = createJournalHeader("JRN-CA-" + id, "CASH", "Auto-Journal Cash/Bank", "CASH_BANK", id);
-                    if ("IN".equals(type)) {
+                    if ("IN".equals(type) || "MODAL".equals(type)) {
+                        Long crAccount;
+                        String crDesc;
+                        if (customerId != null) {
+                            crAccount = accPiutang;
+                            crDesc = "Pelunasan Piutang";
+                        } else if (rem != null && rem.toUpperCase().contains("MODAL")) {
+                            crAccount = accModal;
+                            crDesc = "Modal Disetor (Ekuitas)";
+                        } else {
+                            crAccount = accOtherIncome != null ? accOtherIncome : accModal;
+                            crDesc = "Pendapatan Lain-lain";
+                        }
+                        if (crAccount == null) { // tidak ada akun lawan yang valid: jangan posting salah
+                            em.createNativeQuery("DELETE FROM fin.journal_dtl WHERE header_id = :hdr").setParameter("hdr", hdrId).executeUpdate();
+                            em.createNativeQuery("DELETE FROM fin.journal_hdr WHERE id = :hdr").setParameter("hdr", hdrId).executeUpdate();
+                            continue;
+                        }
                         insertJournalLine(hdrId, accBankCA, amt, BigDecimal.ZERO, rem);
-                        insertJournalLine(hdrId, accPiutang, BigDecimal.ZERO, amt, "Pelunasan Piutang");
+                        insertJournalLine(hdrId, crAccount, BigDecimal.ZERO, amt, crDesc);
                     } else {
-                        insertJournalLine(hdrId, accHutang, amt, BigDecimal.ZERO, "Pelunasan Hutang");
+                        Long drAccount;
+                        String drDesc;
+                        if (supplierId != null) {
+                            drAccount = accHutang;
+                            drDesc = "Pelunasan Hutang";
+                        } else {
+                            drAccount = accBebanUmum;
+                            drDesc = "Beban Operasional";
+                        }
+                        if (drAccount == null) {
+                            em.createNativeQuery("DELETE FROM fin.journal_dtl WHERE header_id = :hdr").setParameter("hdr", hdrId).executeUpdate();
+                            em.createNativeQuery("DELETE FROM fin.journal_hdr WHERE id = :hdr").setParameter("hdr", hdrId).executeUpdate();
+                            continue;
+                        }
+                        insertJournalLine(hdrId, drAccount, amt, BigDecimal.ZERO, drDesc);
                         insertJournalLine(hdrId, accBankCA, BigDecimal.ZERO, amt, rem);
                     }
-                    em.createNativeQuery("UPDATE fin.cash_bank_trx SET status = 'POSTED' " +
-                            "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                    em.createNativeQuery("""
+    UPDATE fin.cash_bank_trx SET status = 'POSTED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                         .setParameter("id", id).setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();
                     countCA++;
                 }
