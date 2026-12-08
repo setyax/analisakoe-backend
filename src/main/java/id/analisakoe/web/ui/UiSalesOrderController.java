@@ -200,26 +200,27 @@ public class UiSalesOrderController {
                                          @RequestParam(required = false) Long uomId) {
         Map<String, Object> res = new HashMap<>();
         try {
-            String baseSql = "SELECT ip.price, ip.currency, ip.uom_id, u.code " +
+            StringBuilder sql = new StringBuilder(
+                "SELECT ip.price, ip.currency, ip.uom_id, u.code " +
                 "FROM md.item_price ip " +
                 "LEFT JOIN md.uom u ON u.id = ip.uom_id " +
                 "WHERE ip.item_id = :itemId " +
+                "  AND ip.tenant_id = :tenantId " +
+                "  AND ip.company_id = :compId " +
                 "  AND ip.status = 'ACTIVE' " +
                 "  AND ip.valid_from <= CURRENT_DATE " +
-                "  AND (ip.valid_to IS NULL OR ip.valid_to >= CURRENT_DATE) ";
+                "  AND (ip.valid_to IS NULL OR ip.valid_to >= CURRENT_DATE) ");
 
-            jakarta.persistence.Query query;
-            if (uomId != null) {
-                // Harga untuk satuan tertentu
-                query = em.createNativeQuery(baseSql + " AND ip.uom_id = :uomId ORDER BY ip.valid_from DESC LIMIT 1")
-                        .setParameter("itemId", itemId).setParameter("uomId", uomId);
-            } else if (currency != null && !currency.isEmpty()) {
-                query = em.createNativeQuery(baseSql + " AND ip.currency = :currency ORDER BY ip.valid_from DESC LIMIT 1")
-                        .setParameter("itemId", itemId).setParameter("currency", currency);
-            } else {
-                query = em.createNativeQuery(baseSql + " ORDER BY ip.valid_from DESC LIMIT 1")
-                        .setParameter("itemId", itemId);
-            }
+            if (uomId != null) sql.append(" AND ip.uom_id = :uomId");
+            if (currency != null && !currency.isBlank()) sql.append(" AND ip.currency = :currency");
+            sql.append(" ORDER BY ip.valid_from DESC LIMIT 1");
+
+            jakarta.persistence.Query query = em.createNativeQuery(sql.toString())
+                    .setParameter("itemId", itemId)
+                    .setParameter("tenantId", context.tenantId())
+                    .setParameter("compId", context.companyId());
+            if (uomId != null) query.setParameter("uomId", uomId);
+            if (currency != null && !currency.isBlank()) query.setParameter("currency", currency);
 
             List<Object[]> rows = query.getResultList();
 
