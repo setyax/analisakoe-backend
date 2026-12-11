@@ -7,6 +7,7 @@ import id.analisakoe.common.BusinessException;
 import id.analisakoe.core.service.NumberRangeService;
 import id.analisakoe.fin.entity.CashBankTrx;
 import id.analisakoe.fin.repository.CashBankTrxRepository;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.hr.entity.CashAdvance;
 import id.analisakoe.hr.repository.CashAdvanceRepository;
@@ -27,9 +28,11 @@ public class CashAdvanceService {
     private final CashAdvanceRepository repo;
     private final CashBankTrxRepository cashRepo;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
-    public CashAdvanceService(CashAdvanceRepository repo, CashBankTrxRepository cashRepo, JournalService journalService) {
-        this.repo = repo; this.cashRepo = cashRepo; this.journalService = journalService;
+    public CashAdvanceService(CashAdvanceRepository repo, CashBankTrxRepository cashRepo,
+                              JournalService journalService, AccountDeterminationService accDet) {
+        this.repo = repo; this.cashRepo = cashRepo; this.journalService = journalService; this.accDet = accDet;
     }
 
     @Transactional
@@ -70,10 +73,14 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
         cash.setStatus("POSTED");
         cashRepo.save(cash);
 
-        // 2. Jurnal: Debit Piutang Karyawan (1103), Kredit Bank (1102)
+        // 2. Jurnal: Debit Piutang Karyawan, Kredit Bank
         journalService.createJournal(ca.getTenantId(), ca.getCompanyId(), ca.getDocDate(), "CASH_ADVANCE", "Pencairan Kas Bon " + ca.getDocNo(), List.of(
-            new JournalService.JournalLine("1103", ca.getAmount(), BigDecimal.ZERO, "Piutang Karyawan"),
-            new JournalService.JournalLine("1102", BigDecimal.ZERO, ca.getAmount(), "Kas/Bank")
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(ca.getTenantId(), ca.getCompanyId(), "CASH_ADVANCE", "EMPLOYEE_RECEIVABLE"),
+                ca.getAmount(), BigDecimal.ZERO, "Piutang Karyawan"),
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(ca.getTenantId(), ca.getCompanyId(), "CASH_ADVANCE", "BANK"),
+                BigDecimal.ZERO, ca.getAmount(), "Kas/Bank")
         ));
 
         ca.setStatus("POSTED");
@@ -146,18 +153,24 @@ public void create(Long companyId, LocalDate docDate, Long employeeId, Long bank
         }
 
         // JURNAL LPJ:
-        // 1. Debit Beban Perjalanan (6104) sebesar expenseAmount
-        // 2. Debit Kas (1102) sebesar returnAmount (jika ada)
-        // 3. Kredit Piutang Karyawan (1103) sebesar amount (nilai kas bon awal)
+        // 1. Debit Beban Perjalanan sebesar expenseAmount
+        // 2. Debit Kas sebesar returnAmount (jika ada)
+        // 3. Kredit Piutang Karyawan sebesar amount (nilai kas bon awal)
         
         java.util.List<JournalService.JournalLine> lines = new java.util.ArrayList<>();
-        lines.add(new JournalService.JournalLine("6104", expenseAmount, BigDecimal.ZERO, "Beban Perjalanan Dinas"));
+        lines.add(new JournalService.JournalLine(
+            accDet.resolveAccountCode(ca.getTenantId(), ca.getCompanyId(), "LPJ", "TRAVEL_EXPENSE"),
+            expenseAmount, BigDecimal.ZERO, "Beban Perjalanan Dinas"));
         
         if (returnAmount.compareTo(BigDecimal.ZERO) > 0) {
-            lines.add(new JournalService.JournalLine("1102", returnAmount, BigDecimal.ZERO, "Kas Kembali"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(ca.getTenantId(), ca.getCompanyId(), "LPJ", "BANK"),
+                returnAmount, BigDecimal.ZERO, "Kas Kembali"));
         }
         
-        lines.add(new JournalService.JournalLine("1103", BigDecimal.ZERO, ca.getAmount(), "Pelunasan Piutang Karyawan"));
+        lines.add(new JournalService.JournalLine(
+            accDet.resolveAccountCode(ca.getTenantId(), ca.getCompanyId(), "LPJ", "EMPLOYEE_RECEIVABLE"),
+            BigDecimal.ZERO, ca.getAmount(), "Pelunasan Piutang Karyawan"));
 
         journalService.createJournal(ca.getTenantId(), ca.getCompanyId(), settleDate, "LPJ", "LPJ Kas Bon " + ca.getDocNo(), lines);
     }

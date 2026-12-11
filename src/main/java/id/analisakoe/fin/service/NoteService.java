@@ -20,9 +20,11 @@ public class NoteService {
     private ContextService context;
     private final NoteRepository repo;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
-    public NoteService(NoteRepository repo, JournalService journalService) {
-        this.repo = repo; this.journalService = journalService;
+    public NoteService(NoteRepository repo, JournalService journalService,
+                       AccountDeterminationService accDet) {
+        this.repo = repo; this.journalService = journalService; this.accDet = accDet;
     }
 
     @Transactional
@@ -48,29 +50,45 @@ public class NoteService {
             case "AR_DN":
                 // Menambah Piutang Customer (Debit AR, Kredit Pendapatan Lain)
                 journalService.createJournal(note.getTenantId(), note.getCompanyId(), note.getDocDate(), "AR_DN", "AR Debit Note " + note.getDocNo(), List.of(
-                    new JournalService.JournalLine("1201", amount, BigDecimal.ZERO, "Piutang Usaha"),
-                    new JournalService.JournalLine("4103", BigDecimal.ZERO, amount, "Pendapatan Lain-lain")
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AR_DN", "AR"),
+                        amount, BigDecimal.ZERO, "Piutang Usaha"),
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AR_DN", "OTHER_INCOME"),
+                        BigDecimal.ZERO, amount, "Pendapatan Lain-lain")
                 ));
                 break;
             case "AR_CN":
                 // Mengurangi Piutang Customer (Debit Diskon/Retur, Kredit AR)
                 journalService.createJournal(note.getTenantId(), note.getCompanyId(), note.getDocDate(), "AR_CN", "AR Credit Note " + note.getDocNo(), List.of(
-                    new JournalService.JournalLine("4102", amount, BigDecimal.ZERO, "Diskon Penjualan"),
-                    new JournalService.JournalLine("1201", BigDecimal.ZERO, amount, "Piutang Usaha")
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AR_CN", "SALES_DISCOUNT"),
+                        amount, BigDecimal.ZERO, "Diskon Penjualan"),
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AR_CN", "AR"),
+                        BigDecimal.ZERO, amount, "Piutang Usaha")
                 ));
                 break;
             case "AP_DN":
                 // Mengurangi Hutang Supplier (Debit AP, Kredit Beban Lain/Inventory)
                 journalService.createJournal(note.getTenantId(), note.getCompanyId(), note.getDocDate(), "AP_DN", "AP Debit Note " + note.getDocNo(), List.of(
-                    new JournalService.JournalLine("2101", amount, BigDecimal.ZERO, "Hutang Usaha"),
-                    new JournalService.JournalLine("1301", BigDecimal.ZERO, amount, "Pengurangan Persediaan/Beban")
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AP_DN", "AP"),
+                        amount, BigDecimal.ZERO, "Hutang Usaha"),
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AP_DN", "INVENTORY"),
+                        BigDecimal.ZERO, amount, "Pengurangan Persediaan/Beban")
                 ));
                 break;
             case "AP_CN":
                 // Menambah Hutang Supplier (Debit Beban Lain, Kredit AP)
                 journalService.createJournal(note.getTenantId(), note.getCompanyId(), note.getDocDate(), "AP_CN", "AP Credit Note " + note.getDocNo(), List.of(
-                    new JournalService.JournalLine("6198", amount, BigDecimal.ZERO, "Beban Lain-lain"),
-                    new JournalService.JournalLine("2101", BigDecimal.ZERO, amount, "Hutang Usaha")
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AP_CN", "MISC_EXPENSE"),
+                        amount, BigDecimal.ZERO, "Beban Lain-lain"),
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), "AP_CN", "AP"),
+                        BigDecimal.ZERO, amount, "Hutang Usaha")
                 ));
                 break;
         }

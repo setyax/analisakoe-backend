@@ -16,10 +16,11 @@ public class InvestmentRevaluationService {
     private final InvestmentRepository repo;
     private final JournalService journalService;
     private final ContextService context;
+    private final AccountDeterminationService accDet;
 
     public InvestmentRevaluationService(InvestmentRepository repo, JournalService journalService,
-                                        ContextService context) {
-        this.repo = repo; this.journalService = journalService; this.context = context;
+                                        ContextService context, AccountDeterminationService accDet) {
+        this.repo = repo; this.journalService = journalService; this.context = context; this.accDet = accDet;
     }
 
     @Transactional
@@ -47,16 +48,24 @@ public class InvestmentRevaluationService {
             // UNTUNG (GAIN): Nilai Wajar > Book Value
             // Jurnal: Debit Investasi (1104), Kredit Keuntungan Selisih FV (8101)
             journalService.createJournal(inv.getTenantId(), inv.getCompanyId(), revalDate, "FVTPL_GAIN", "Revaluasi Investasi " + inv.getCode(), List.of(
-                new JournalService.JournalLine("1104", difference, BigDecimal.ZERO, "Penambahan Nilai Investasi"),
-                new JournalService.JournalLine("8101", BigDecimal.ZERO, difference, "Keuntungan Selisih Nilai Wajar")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(inv.getTenantId(), inv.getCompanyId(), "FVTPL_GAIN", "INVESTMENT"),
+                    difference, BigDecimal.ZERO, "Penambahan Nilai Investasi"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(inv.getTenantId(), inv.getCompanyId(), "FVTPL_GAIN", "FV_GAIN"),
+                    BigDecimal.ZERO, difference, "Keuntungan Selisih Nilai Wajar")
             ));
         } else {
             // RUGI (LOSS): Nilai Wajar < Book Value
             // Jurnal: Debit Kerugian Selisih FV (8102), Kredit Investasi (1104)
             BigDecimal lossAmount = difference.abs();
             journalService.createJournal(inv.getTenantId(), inv.getCompanyId(), revalDate, "FVTPL_LOSS", "Revaluasi Investasi " + inv.getCode(), List.of(
-                new JournalService.JournalLine("8102", lossAmount, BigDecimal.ZERO, "Kerugian Selisih Nilai Wajar"),
-                new JournalService.JournalLine("1104", BigDecimal.ZERO, lossAmount, "Penurunan Nilai Investasi")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(inv.getTenantId(), inv.getCompanyId(), "FVTPL_LOSS", "FV_LOSS"),
+                    lossAmount, BigDecimal.ZERO, "Kerugian Selisih Nilai Wajar"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(inv.getTenantId(), inv.getCompanyId(), "FVTPL_LOSS", "INVESTMENT"),
+                    BigDecimal.ZERO, lossAmount, "Penurunan Nilai Investasi")
             ));
         }
 

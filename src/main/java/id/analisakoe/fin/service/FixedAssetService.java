@@ -21,9 +21,11 @@ public class FixedAssetService {
     private ContextService context;
     private final AssetMasterRepository assetRepo;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
-    public FixedAssetService(AssetMasterRepository assetRepo, JournalService journalService) {
-        this.assetRepo = assetRepo; this.journalService = journalService;
+    public FixedAssetService(AssetMasterRepository assetRepo, JournalService journalService,
+                             AccountDeterminationService accDet) {
+        this.assetRepo = assetRepo; this.journalService = journalService; this.accDet = accDet;
     }
 
     // 1. KAPITALISASI ASET (Dipanggil saat PI di-Posting)
@@ -45,8 +47,12 @@ public class FixedAssetService {
         // Jurnal Kapitalisasi (Debit Aset, Kredit Hutang/Clearing)
         // (Di sistem nyata, ini menggantikan jurnal pembelian biasa)
         journalService.createJournal(asset.getTenantId(), asset.getCompanyId(), acqDate, "ASSET_CAP", "Kapitalisasi Aset: " + name, List.of(
-            new JournalService.JournalLine("1404", cost, BigDecimal.ZERO, "Peralatan & Mesin"), // Sesuaikan dengan tipe aset
-            new JournalService.JournalLine("2101", BigDecimal.ZERO, cost, "Hutang Usaha")
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(asset.getTenantId(), asset.getCompanyId(), "ASSET_CAP", "ASSET_COST"),
+                cost, BigDecimal.ZERO, "Peralatan & Mesin"), // Sesuaikan dengan tipe aset
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(asset.getTenantId(), asset.getCompanyId(), "ASSET_CAP", "AP"),
+                BigDecimal.ZERO, cost, "Hutang Usaha")
         ));
     }
 
@@ -78,8 +84,12 @@ public class FixedAssetService {
 
             // Jurnal: Debit Beban Depresiasi (6199), Kredit Akumulasi Depresiasi (1491)
             journalService.createJournal(asset.getTenantId(), asset.getCompanyId(), periodDate, "DEPR", "Depresiasi " + periodName(periodStr) + ": " + asset.getAssetName(), List.of(
-                new JournalService.JournalLine("6199", monthlyDepr, BigDecimal.ZERO, "Beban Depresiasi"),
-                new JournalService.JournalLine("1491", BigDecimal.ZERO, monthlyDepr, "Akumulasi Depresiasi")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(asset.getTenantId(), asset.getCompanyId(), "DEPR", "DEPR_EXPENSE"),
+                    monthlyDepr, BigDecimal.ZERO, "Beban Depresiasi"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(asset.getTenantId(), asset.getCompanyId(), "DEPR", "ACCUM_DEPR"),
+                    BigDecimal.ZERO, monthlyDepr, "Akumulasi Depresiasi")
             ));
         }
     }

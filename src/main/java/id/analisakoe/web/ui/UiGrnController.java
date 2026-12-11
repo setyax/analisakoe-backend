@@ -5,6 +5,8 @@ import id.analisakoe.web.ui.SessionUser;
 import id.analisakoe.context.ContextService;
 import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.core.service.StockValuationService;      // ======= TAMBAHAN =======
+import id.analisakoe.fin.service.AccountDeterminationService; // Account determination (OBYC)
+import id.analisakoe.fin.service.FiscalPeriodGuardService;   // Posting gate periode
 import id.analisakoe.fin.service.JournalService;         // ======= TAMBAHAN =======
 import id.analisakoe.fin.service.JournalService.JournalLine; // ======= TAMBAHAN =======
 import id.analisakoe.md.entity.Item;
@@ -50,6 +52,12 @@ public class UiGrnController {
 
     @Autowired
     private id.analisakoe.core.service.NotificationService notificationService;
+
+    @Autowired
+    private AccountDeterminationService accDet;
+
+    @Autowired
+    private FiscalPeriodGuardService fiscalPeriodGuard;
 
     private void notif(SessionUser user, String type, String title, String message, String link) {
         try {
@@ -263,7 +271,11 @@ public class UiGrnController {
                 return;
             }
 
-            // === 2. Ambil detail GRN + harga dari PO ===
+            // === 2. FISCAL PERIOD GUARD — sebelum status berubah CONFIRMED ===
+            // (seting SAP: MM posting ditolak bila periode akuntansi tutup)
+            fiscalPeriodGuard.assertOpen(grnTenant, grnCompany, grnDate, "GRN", grnNo);
+
+            // === 3. Ambil detail GRN + harga dari PO ===
             List<Object[]> details = em.createNativeQuery(
                 "SELECT gd.item_id, gd.uom_id, gd.qty_received, COALESCE(pod.price, 0) AS unit_cost " +
                 "FROM pur.grn_dtl gd " +
@@ -353,14 +365,18 @@ public class UiGrnController {
                 totalValue = totalValue.add(qtyBase.multiply(costBase));
             }
 
-            // === 5. Buat Jurnal Otomatis ===
-            //    Debit:  1301 Persediaan Barang Dagang (Inventory)
-            //    Credit: 2105 GR/IR Clearing (bukan Hutang Usaha — hutang proper baru saat PI)
+            // === 5. Buat Jurnal Otomatis (account determination OBYC) ===
+            //    Debit:  INVENTORY (Persediaan Barang Dagang)
+            //    Credit: GR_IR_CLEARING (bukan Hutang Usaha — hutang proper baru saat PI)
             if (totalValue.compareTo(BigDecimal.ZERO) > 0) {
                 List<JournalLine> lines = List.of(
-                    new JournalLine("1301", totalValue, BigDecimal.ZERO,
+                    new JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "INVENTORY"),
+                        totalValue, BigDecimal.ZERO,
                         "Penerimaan barang " + grnNo),
-                    new JournalLine("2105", BigDecimal.ZERO, totalValue,
+                    new JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "GR_IR_CLEARING"),
+                        BigDecimal.ZERO, totalValue,
                         "GR/IR Clearing " + grnNo)
                 );
                 journalService.createJournal(grnTenant, grnCompany, grnDate, "GRN",
@@ -471,11 +487,13 @@ public class UiGrnController {
         if (totalValue.compareTo(BigDecimal.ZERO) > 0) {
             List<JournalService.JournalLine> lines = List.of(
                 new JournalService.JournalLine(
-                    "2105", totalValue, BigDecimal.ZERO,
+                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "GR_IR_CLEARING"),
+                    totalValue, BigDecimal.ZERO,
                     "Reversal GR/IR dari unconfirm " + grnNo
                 ),
                 new JournalService.JournalLine(
-                    "1301", BigDecimal.ZERO, totalValue,
+                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "INVENTORY"),
+                    BigDecimal.ZERO, totalValue,
                     "Reversal persediaan dari unconfirm " + grnNo
                 )
             );
@@ -567,9 +585,13 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
 
             if (totalValue.compareTo(BigDecimal.ZERO) > 0) {
                 List<JournalService.JournalLine> lines = List.of(
-                    new JournalService.JournalLine("2105", totalValue, BigDecimal.ZERO,
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_VOID", "GR_IR_CLEARING"),
+                        totalValue, BigDecimal.ZERO,
                         "Reversal GR/IR dari void " + grnNo),
-                    new JournalService.JournalLine("1301", BigDecimal.ZERO, totalValue,
+                    new JournalService.JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_VOID", "INVENTORY"),
+                        BigDecimal.ZERO, totalValue,
                         "Reversal persediaan dari void " + grnNo)
                 );
                 journalService.createJournal(grnTenant, grnCompany, grnDate, "GRN_VOID",

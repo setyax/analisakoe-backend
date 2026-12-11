@@ -33,15 +33,18 @@ public class FinanceService {
     private final CashBankTrxRepository cashRepo;
     private final JournalService journalService;
     private final NumberRangeService numberRangeService;
+    private final AccountDeterminationService accDet;
 
     public FinanceService(ArCollectionRepository arRepo, ApPaymentRepository apRepo,
                           CashBankTrxRepository cashRepo, JournalService journalService,
-                          NumberRangeService numberRangeService) {
+                          NumberRangeService numberRangeService,
+                          AccountDeterminationService accDet) {
         this.arRepo = arRepo;
         this.apRepo = apRepo;
         this.cashRepo = cashRepo;
         this.journalService = journalService;
         this.numberRangeService = numberRangeService;
+        this.accDet = accDet;
     }
 
     private ArCollection ownedAr(Long id) {
@@ -94,8 +97,12 @@ public class FinanceService {
 
         journalService.createJournal(ar.getTenantId(), ar.getCompanyId(), ar.getDocDate(), "AR_COLLECT",
             "Pelunasan Piutang " + ar.getDocNo(), List.of(
-                new JournalService.JournalLine("1102", ar.getAmount(), BigDecimal.ZERO, "Kas/Bank"),
-                new JournalService.JournalLine("1201", BigDecimal.ZERO, ar.getAmount(), "Piutang Usaha")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ar.getTenantId(), ar.getCompanyId(), "AR_COLLECT", "BANK"),
+                    ar.getAmount(), BigDecimal.ZERO, "Kas/Bank"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ar.getTenantId(), ar.getCompanyId(), "AR_COLLECT", "AR"),
+                    BigDecimal.ZERO, ar.getAmount(), "Piutang Usaha")
             ));
         ar.setStatus("POSTED");
         arRepo.save(ar);
@@ -136,8 +143,12 @@ public class FinanceService {
 
         journalService.createJournal(ap.getTenantId(), ap.getCompanyId(), ap.getDocDate(), "AP_PAY",
             "Pelunasan Hutang " + ap.getDocNo(), List.of(
-                new JournalService.JournalLine("2101", ap.getAmount(), BigDecimal.ZERO, "Hutang Usaha"),
-                new JournalService.JournalLine("1102", BigDecimal.ZERO, ap.getAmount(), "Kas/Bank")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ap.getTenantId(), ap.getCompanyId(), "AP_PAY", "AP"),
+                    ap.getAmount(), BigDecimal.ZERO, "Hutang Usaha"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ap.getTenantId(), ap.getCompanyId(), "AP_PAY", "BANK"),
+                    BigDecimal.ZERO, ap.getAmount(), "Kas/Bank")
             ));
         ap.setStatus("POSTED");
         apRepo.save(ap);
@@ -152,8 +163,12 @@ public class FinanceService {
 
         journalService.createJournal(ar.getTenantId(), ar.getCompanyId(), ar.getDocDate(), "REVERSE",
             "Unpost Pelunasan Piutang " + ar.getDocNo(), List.of(
-                new JournalService.JournalLine("1201", ar.getAmount(), BigDecimal.ZERO, "Piutang Usaha (Reversal)"),
-                new JournalService.JournalLine("1102", BigDecimal.ZERO, ar.getAmount(), "Kas/Bank (Reversal)")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ar.getTenantId(), ar.getCompanyId(), "AR_COLLECT_REVERSAL", "AR"),
+                    ar.getAmount(), BigDecimal.ZERO, "Piutang Usaha (Reversal)"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ar.getTenantId(), ar.getCompanyId(), "AR_COLLECT_REVERSAL", "BANK"),
+                    BigDecimal.ZERO, ar.getAmount(), "Kas/Bank (Reversal)")
             ));
 
         voidCashForDoc(ar.getTenantId(), ar.getCompanyId(), ar.getDocNo());
@@ -169,8 +184,12 @@ public class FinanceService {
 
         journalService.createJournal(ap.getTenantId(), ap.getCompanyId(), ap.getDocDate(), "REVERSE",
             "Unpost Pelunasan Hutang " + ap.getDocNo(), List.of(
-                new JournalService.JournalLine("1102", ap.getAmount(), BigDecimal.ZERO, "Kas/Bank (Reversal)"),
-                new JournalService.JournalLine("2101", BigDecimal.ZERO, ap.getAmount(), "Hutang Usaha (Reversal)")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ap.getTenantId(), ap.getCompanyId(), "AP_PAYMENT_REVERSAL", "BANK"),
+                    ap.getAmount(), BigDecimal.ZERO, "Kas/Bank (Reversal)"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(ap.getTenantId(), ap.getCompanyId(), "AP_PAYMENT_REVERSAL", "AP"),
+                    BigDecimal.ZERO, ap.getAmount(), "Hutang Usaha (Reversal)")
             ));
 
         voidCashForDoc(ap.getTenantId(), ap.getCompanyId(), ap.getDocNo());
