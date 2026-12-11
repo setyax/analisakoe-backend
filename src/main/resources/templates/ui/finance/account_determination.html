@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <div style="display:flex;justify-content:space-between;margin-bottom:20px;">
+                    <h3 style="margin:0;">Account Determination (OBYC)</h3>
+                    <form data-ui-mutate th:action="@{/ui/finance/account-determination/generate-defaults}" method="post"
+                          onsubmit="return confirm('Generate semua mapping default yang belum ada untuk perusahaan aktif?');">
+                        <button data-ui-mutate type="submit" style="background:#16a34a;color:white;border:none;padding:8px 15px;border-radius:4px;font-weight:bold;cursor:pointer;">⚡ Generate Default Mapping</button>
+                    </form>
+                </div>
+
+                <div th:if="${success}" style="background:#dcfce7;border:1px solid #16a34a;color:#14532d;padding:10px;border-radius:6px;margin-bottom:15px;" th:text="${success}"></div>
+                <div th:if="${error}" style="background:#fee2e2;border:1px solid #dc2626;color:#7f1d1d;padding:10px;border-radius:6px;margin-bottom:15px;" th:text="${error}"></div>
+
+                <style>
+                    /* Layout FIXED: konsisten dengan ui/coa/list.html */
+                    .accdet-table { table-layout: fixed; }
+                    .accdet-table th, .accdet-table td { padding: 7px 8px !important; overflow: hidden; }
+                    .accdet-table th { font-size: 11px !important; }
+                    .accdet-table td { font-size: 13px; word-wrap: break-word; }
+                    .accdet-table .badge {
+                        display: inline-block;
+                        padding: 2px 7px;
+                        border-radius: 10px;
+                        font-size: 10px;
+                        font-weight: bold;
+                        white-space: nowrap;
+                    }
+                </style>
+
+                <!-- Filter per modul -->
+                <div style="margin-bottom:15px;display:flex;gap:8px;align-items:center;">
+                    <span style="font-weight:bold;color:#64748b;">Modul:</span>
+                    <a th:href="@{/ui/finance/account-determination}"
+                       style="padding:5px 12px;border-radius:4px;text-decoration:none;font-size:13px;"
+                       th:styleappend="${activeModule == null} ? 'background:#1e293b;color:white;' : 'background:#e2e8f0;color:#1e293b;'">SEMUA</a>
+                    <a th:each="m : ${modules}" th:href="@{/ui/finance/account-determination(module=${m})}"
+                       style="padding:5px 12px;border-radius:4px;text-decoration:none;font-size:13px;"
+                       th:styleappend="${activeModule == m} ? 'background:#1e293b;color:white;' : 'background:#e2e8f0;color:#1e293b;'" th:text="${m}"></a>
+                </div>
+
+                <table data-erp-list class="erp-table accdet-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
+                    <thead><tr style="background:#1e293b;color:white;text-align:left;">
+                        <th style="width:64px;">MODUL</th>
+                        <th style="width:190px;">EVENT (TRX_KEY)</th>
+                        <th style="width:150px;">ROLE</th>
+                        <th>AKUN SAAT INI</th>
+                        <th style="width:32%;">UBAH AKUN</th>
+                        <th style="width:76px;text-align:center;">STATUS</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="it : ${items}" style="border-bottom:1px solid #eee;">
+                            <td>
+                                <span class="badge"
+                                      th:switch="${it[1]}">
+                                    <span th:case="'FI'" style="background:#dbeafe;color:#1e40af;" th:text="${it[1]}">FI</span>
+                                    <span th:case="'MM'" style="background:#fef3c7;color:#92400e;" th:text="${it[1]}">MM</span>
+                                    <span th:case="'SD'" style="background:#dcfce7;color:#14532d;" th:text="${it[1]}">SD</span>
+                                    <span th:case="'HR'" style="background:#f3e8ff;color:#6b21a8;" th:text="${it[1]}">HR</span>
+                                    <span th:case="*" th:text="${it[1]}">-</span>
+                                </span>
+                            </td>
+                            <td style="font-family:monospace;" th:text="${it[2]}"></td>
+                            <td style="font-family:monospace;font-weight:bold;" th:text="${it[3]}"></td>
+                            <td>
+                                <span style="font-family:monospace;font-weight:bold;color:#1d4ed8;" th:text="${it[4]}"></span>
+                                <span style="color:#64748b;font-size:12px;" th:text="${it[5]}"></span>
+                            </td>
+                            <td style="padding:10px 12px;">
+                                <form data-ui-mutate th:action="@{/ui/finance/account-determination/save}" method="post" style="display:flex;gap:8px;align-items:center;">
+                                    <input type="hidden" name="id" th:value="${it[0]}">
+                                    <select name="accountCode" required style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:4px;">
+                                        <option value="" th:selected="${it[4] == '-'}">-- Pilih Akun --</option>
+                                        <option th:each="coa : ${coas}" th:value="${coa[0]}" th:text="${coa[1]}"
+                                                th:selected="${coa[0] == it[4]}"></option>
+                                    </select>
+                                    <button data-ui-mutate type="submit" style="background:#2563eb;color:white;border:none;padding:5px 12px;border-radius:4px;cursor:pointer;font-size:12px;white-space:nowrap;">Simpan</button>
+                                </form>
+                            </td>
+                            <td style="text-align:center;">
+                                <span class="badge"
+                                      th:style="${it[6] ? 'background:#dcfce7;color:#14532d;' : 'background:#fee2e2;color:#991b1b;'}"
+                                      th:text="${it[6] ? 'AKTIF' : 'NON-AKTIF'}">-</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(items)}">
+                            <td colspan="6" style="padding:20px;text-align:center;color:#64748b;">Belum ada mapping. Gunakan tombol <b>Generate Default Mapping</b>.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
