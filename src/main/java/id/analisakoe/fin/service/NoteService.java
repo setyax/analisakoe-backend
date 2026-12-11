@@ -21,10 +21,12 @@ public class NoteService {
     private final NoteRepository repo;
     private final JournalService journalService;
     private final AccountDeterminationService accDet;
+    private final FiscalPeriodGuardService fiscalPeriodGuard;
 
     public NoteService(NoteRepository repo, JournalService journalService,
-                       AccountDeterminationService accDet) {
+                       AccountDeterminationService accDet, FiscalPeriodGuardService fiscalPeriodGuard) {
         this.repo = repo; this.journalService = journalService; this.accDet = accDet;
+        this.fiscalPeriodGuard = fiscalPeriodGuard;
     }
 
     @Transactional
@@ -112,8 +114,11 @@ public class NoteService {
     }
 
     /**
-     * Unpost: kembalikan ke DRAFT dengan menghapus jurnal yang dibuat saat posting
-n     * (jurnal dicari berdasarkan type + remarks yang memuat docNo note).
+     * Unpost: kembalikan ke DRAFT dengan membentuk JURNAL REVERSE
+     * (immutability SAP FI — dokumen GL tidak pernah dihapus).
+     * Periode akuntansi divalidasi FiscalPeriodGuardService SEBELUM
+     * jurnal pembalik dibentuk; jurnal pembalik merujuk dokumen asal
+     * (refType NOTE, refId note id).
      */
     @Transactional
     public void unpost(Long id) {
@@ -121,19 +126,60 @@ n     * (jurnal dicari berdasarkan type + remarks yang memuat docNo note).
         if (!"POSTED".equals(note.getStatus()))
             throw new BusinessException("Hanya Note berstatus POSTED yang dapat di-unpost.");
 
-        String jrnlType;
-        String jrnlRemarks;
+        // === FISCAL PERIOD GUARD — sebelum pembentukan jurnal pembalik ===
+        fiscalPeriodGuard.assertOpen(note.getTenantId(), note.getCompanyId(),
+            note.getDocDate(), "NOTE_REVERSAL", note.getDocNo());
+
+        // Mapping reversal dari account determination (pola unpostAr/unpostAp)
+        String revKey = note.getNoteType() + "_REVERSAL";
+        BigDecimal amount = note.getTotalAmount();
+
+        var lines = new java.util.ArrayList<JournalService.JournalLine>();
         switch (note.getNoteType()) {
-            case "AR_DN": jrnlType = "AR_DN"; jrnlRemarks = "AR Debit Note " + note.getDocNo(); break;
-            case "AR_CN": jrnlType = "AR_CN"; jrnlRemarks = "AR Credit Note " + note.getDocNo(); break;
-            case "AP_DN": jrnlType = "AP_DN"; jrnlRemarks = "AP Debit Note " + note.getDocNo(); break;
-            case "AP_CN": jrnlType = "AP_CN"; jrnlRemarks = "AP Credit Note " + note.getDocNo(); break;
-            default: throw new BusinessException("Tipe note tidak dikenal: " + note.getNoteType());
+            case "AR_DN":
+                // Posting: Dr AR / Cr OTHER_INCOME -> reversal: Dr OTHER_INCOME / Cr AR
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "OTHER_INCOME"),
+                    amount, BigDecimal.ZERO, "Pendapatan Lain-lain (Reversal)"));
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "AR"),
+                    BigDecimal.ZERO, amount, "Piutang Usaha (Reversal)"));
+                break;
+            case "AR_CN":
+                // Posting: Dr SALES_DISCOUNT / Cr AR -> reversal: Dr AR / Cr SALES_DISCOUNT
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "AR"),
+                    amount, BigDecimal.ZERO, "Piutang Usaha (Reversal)"));
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "SALES_DISCOUNT"),
+                    BigDecimal.ZERO, amount, "Diskon Penjualan (Reversal)"));
+                break;
+            case "AP_DN":
+                // Posting: Dr AP / Cr INVENTORY -> reversal: Dr INVENTORY / Cr AP
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "INVENTORY"),
+                    amount, BigDecimal.ZERO, "Pengurangan Persediaan/Beban (Reversal)"));
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "AP"),
+                    BigDecimal.ZERO, amount, "Hutang Usaha (Reversal)"));
+                break;
+            case "AP_CN":
+                // Posting: Dr MISC_EXPENSE / Cr AP -> reversal: Dr AP / Cr MISC_EXPENSE
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "AP"),
+                    amount, BigDecimal.ZERO, "Hutang Usaha (Reversal)"));
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(note.getTenantId(), note.getCompanyId(), revKey, "MISC_EXPENSE"),
+                    BigDecimal.ZERO, amount, "Beban Lain-lain (Reversal)"));
+                break;
+            default:
+                throw new BusinessException("Tipe note tidak dikenal: " + note.getNoteType());
         }
 
-        int deleted = journalService.deleteByTypeAndRemarks(note.getTenantId(), note.getCompanyId(), jrnlType, jrnlRemarks);
-        if (deleted == 0)
-            throw new BusinessException("Jurnal posting tidak ditemukan. Note tidak diubah.");
+        // Jurnal pembalik merujuk dokumen asal (audit trail tetap utuh)
+        journalService.createJournal(note.getTenantId(), note.getCompanyId(), note.getDocDate(), "REVERSE",
+            "Unpost " + note.getNoteType() + " " + note.getDocNo(),
+            "NOTE", note.getId(), lines);
 
         note.setStatus("DRAFT");
         repo.save(note);
