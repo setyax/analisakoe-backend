@@ -5,6 +5,7 @@ import id.analisakoe.core.service.NumberRangeService;
 import id.analisakoe.pur.service.PriceDeterminationService;
 
 import id.analisakoe.core.menu.MenuService;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -46,6 +47,9 @@ public class UiSalesInvoiceController {
 
     @Autowired
     private JournalService journalService;
+
+    @Autowired
+    private AccountDeterminationService accDet;
 
     @PersistenceContext
     private EntityManager em;
@@ -442,11 +446,17 @@ public class UiSalesInvoiceController {
                 String remarks = "Auto-Journal Sales Invoice " + docNo;
                 BigDecimal net = total.subtract(tax);
                 List<JournalService.JournalLine> salesLines = new ArrayList<>();
-                salesLines.add(new JournalService.JournalLine("1201", total, BigDecimal.ZERO, "Piutang Usaha"));
+                salesLines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "SALES", "AR"),
+                    total, BigDecimal.ZERO, "Piutang Usaha"));
                 if (net.signum() > 0)
-                    salesLines.add(new JournalService.JournalLine("4101", BigDecimal.ZERO, net, "Pendapatan Penjualan"));
+                    salesLines.add(new JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "SALES", "SALES_REV"),
+                        BigDecimal.ZERO, net, "Pendapatan Penjualan"));
                 if (tax.signum() > 0)
-                    salesLines.add(new JournalService.JournalLine("2201", BigDecimal.ZERO, tax, "Hutang PPN"));
+                    salesLines.add(new JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "SALES", "PPN_KELUARAN"),
+                        BigDecimal.ZERO, tax, "PPN Keluaran"));
                 journalService.createJournal(tenantId, compId, docDate, "SALES", remarks, salesLines);
                 // Tandai jurnal agar unconfirm/void bisa menemukannya
                 em.createNativeQuery(
@@ -516,10 +526,16 @@ public class UiSalesInvoiceController {
             // 2. BUAT JURNAL REVERSAL (jurnal lama tetap tersimpan sebagai audit trail)
             List<JournalService.JournalLine> reversalLines = new ArrayList<>();
             if (net.signum() > 0)
-                reversalLines.add(new JournalService.JournalLine("4101", net, BigDecimal.ZERO, "Penjualan (Reversal)"));
+                reversalLines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "SALES_REV"),
+                    net, BigDecimal.ZERO, "Penjualan (Reversal)"));
             if (tax.signum() > 0)
-                reversalLines.add(new JournalService.JournalLine("2201", tax, BigDecimal.ZERO, "Hutang PPN (Reversal)"));
-            reversalLines.add(new JournalService.JournalLine("1201", BigDecimal.ZERO, total, "Piutang Usaha (Reversal)"));
+                reversalLines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "PPN_KELUARAN"),
+                    tax, BigDecimal.ZERO, "PPN Keluaran (Reversal)"));
+            reversalLines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "AR"),
+                BigDecimal.ZERO, total, "Piutang Usaha (Reversal)"));
             journalService.createJournal(tenantId, compId, docDate, "SALES_REVERSE",
                 "Unconfirm Sales Invoice " + docNo, reversalLines);
 
@@ -641,10 +657,16 @@ public class UiSalesInvoiceController {
             if (postedJournals > 0 && total.signum() > 0) {
                 List<JournalService.JournalLine> reversalLines = new ArrayList<>();
                 if (net.signum() > 0)
-                    reversalLines.add(new JournalService.JournalLine("4101", net, BigDecimal.ZERO, "Penjualan (Reversal Void)"));
+                    reversalLines.add(new JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "SALES_REV"),
+                        net, BigDecimal.ZERO, "Penjualan (Reversal Void)"));
                 if (tax.signum() > 0)
-                    reversalLines.add(new JournalService.JournalLine("2201", tax, BigDecimal.ZERO, "Hutang PPN (Reversal Void)"));
-                reversalLines.add(new JournalService.JournalLine("1201", BigDecimal.ZERO, total, "Piutang Usaha (Reversal Void)"));
+                    reversalLines.add(new JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "PPN_KELUARAN"),
+                        tax, BigDecimal.ZERO, "PPN Keluaran (Reversal Void)"));
+                reversalLines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "SALES_REVERSAL", "AR"),
+                    BigDecimal.ZERO, total, "Piutang Usaha (Reversal Void)"));
                 journalService.createJournal(tenantId, compId, docDate, "VOID_SALES",
                     "Void Sales Invoice " + docNo, reversalLines);
                 em.createNativeQuery(

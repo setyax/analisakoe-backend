@@ -4,6 +4,7 @@ import id.analisakoe.context.ContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionLine;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionRequest;
@@ -27,9 +28,10 @@ public class PurchaseReturnService {
     private final PurchaseReturnRepository repo;
     private final InventoryService invService;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
-    public PurchaseReturnService(PurchaseReturnRepository repo, InventoryService invService, JournalService journalService) {
-        this.repo = repo; this.invService = invService; this.journalService = journalService;
+    public PurchaseReturnService(PurchaseReturnRepository repo, InventoryService invService, JournalService journalService, AccountDeterminationService accDet) {
+        this.repo = repo; this.invService = invService; this.journalService = journalService; this.accDet = accDet;
     }
 
     @Transactional
@@ -80,9 +82,16 @@ public class PurchaseReturnService {
         // Kredit: Hutang PPN (2201) sebesar Pajak
         BigDecimal dpp = hdr.getTotalAmount().subtract(hdr.getTaxAmount());
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "PURCHASE_RETURN", "Retur Pembelian " + hdr.getDocNo(), List.of(
-            new JournalService.JournalLine("2101", hdr.getTotalAmount(), BigDecimal.ZERO, "Pengurangan Hutang"),
-            new JournalService.JournalLine("5102", BigDecimal.ZERO, dpp, "Retur Pembelian"),
-            new JournalService.JournalLine("2201", BigDecimal.ZERO, hdr.getTaxAmount(), "Pengurangan PPN")
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "PURCHASE_RETURN", "AP"),
+                hdr.getTotalAmount(), BigDecimal.ZERO, "Pengurangan Hutang"),
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "PURCHASE_RETURN", "PURCHASE_RETURN"),
+                BigDecimal.ZERO, dpp, "Retur Pembelian"),
+            // Kredit PPN MUSUKAN (bukan PPN Keluaran) agar saldo PPN Masukan tetap seimbang
+            new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "PURCHASE_RETURN", "PPN_MASUKAN"),
+                BigDecimal.ZERO, hdr.getTaxAmount(), "Pengurangan PPN Masukan")
         ));
 
         hdr.setStatus("POSTED");

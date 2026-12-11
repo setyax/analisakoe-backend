@@ -4,6 +4,7 @@ import id.analisakoe.context.ContextService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.hr.entity.*;
 import id.analisakoe.hr.repository.*;
@@ -26,18 +27,20 @@ public class PayrollService {
     private final EmployeeRepository empRepo;
     private final AttendanceRepository attRepo;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
     // --- PENGATURAN BESARAN DENDA & POTONGAN ---
     private static final BigDecimal DENDA_PER_MENIT = new BigDecimal("10000"); // Rp 10.000 per menit terlambat
     private static final BigDecimal HARI_KERJA_SEBULAN = new BigDecimal("22");
     // ------------------------------------------
 
-    public PayrollService(PayrollRunRepository runRepo, EmployeeSalaryRepository salRepo, EmployeeRepository empRepo, AttendanceRepository attRepo, JournalService journalService) {
+    public PayrollService(PayrollRunRepository runRepo, EmployeeSalaryRepository salRepo, EmployeeRepository empRepo, AttendanceRepository attRepo, JournalService journalService, AccountDeterminationService accDet) {
         this.runRepo = runRepo; 
         this.salRepo = salRepo; 
         this.empRepo = empRepo; 
         this.attRepo = attRepo; 
         this.journalService = journalService;
+        this.accDet = accDet;
     }
 
     private PayrollRun ownedRun(Long id) {
@@ -157,10 +160,16 @@ public class PayrollService {
         // (Tidak ada hutang BPJS yang dipotong dari karyawan)
         
         List<JournalService.JournalLine> lines = new java.util.ArrayList<>();
-        lines.add(new JournalService.JournalLine("6105", run.getTotalGross(), BigDecimal.ZERO, "Beban Gaji"));
+        lines.add(new JournalService.JournalLine(
+            accDet.resolveAccountCode(run.getTenantId(), run.getCompanyId(), "PAYROLL", "SALARY_EXPENSE"),
+            run.getTotalGross(), BigDecimal.ZERO, "Beban Gaji"));
         if (totalPph.signum() > 0)
-            lines.add(new JournalService.JournalLine("2204", BigDecimal.ZERO, totalPph, "Hutang PPh 21"));
-        lines.add(new JournalService.JournalLine("2203", BigDecimal.ZERO, run.getTotalNet(), "Hutang Gaji"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(run.getTenantId(), run.getCompanyId(), "PAYROLL", "PPH21_PAYABLE"),
+                BigDecimal.ZERO, totalPph, "Hutang PPh 21"));
+        lines.add(new JournalService.JournalLine(
+            accDet.resolveAccountCode(run.getTenantId(), run.getCompanyId(), "PAYROLL", "SALARY_PAYABLE"),
+            BigDecimal.ZERO, run.getTotalNet(), "Hutang Gaji"));
         // (Jika BPJS ditanggung perusahaan, perusahaan mencatat Beban BPJS dan Hutang BPJS secara terpisah di luar jurnal payroll karyawan)
         journalService.createJournal(run.getTenantId(), run.getCompanyId(), YearMonth.parse(run.getPeriod()).atEndOfMonth(),
             "PAYROLL", "Payroll " + run.getPeriod(), lines);

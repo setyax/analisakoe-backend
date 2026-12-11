@@ -3,6 +3,7 @@ package id.analisakoe.web.ui;
 import id.analisakoe.common.BusinessException;
 import id.analisakoe.context.ContextService;
 import id.analisakoe.core.menu.MenuService;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionLine;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionRequest;
@@ -35,15 +36,18 @@ public class UiPurchaseReturnController {
 
     private final MenuService menuService;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
     private final InventoryService inventoryService;
     private final ContextService context;
 
     public UiPurchaseReturnController(MenuService menuService, JournalService journalService,
-                                      InventoryService inventoryService, ContextService context) {
+                                      InventoryService inventoryService, ContextService context,
+                                      AccountDeterminationService accDet) {
         this.menuService = menuService;
         this.journalService = journalService;
         this.inventoryService = inventoryService;
         this.context = context;
+        this.accDet = accDet;
     }
 
     // ============================================================
@@ -485,8 +489,12 @@ public class UiPurchaseReturnController {
         journalService.createJournal(context.tenantId(), context.companyId(), hdr.docDate(),
                 "PURCHASE_RETURN", "Retur Pembelian " + hdr.docNo(), "PURCHASE_RETURN", id,
                 List.of(
-                        new JournalService.JournalLine("2101", hdr.total(), BigDecimal.ZERO, "Potong Hutang Supplier"),
-                        new JournalService.JournalLine("1301", BigDecimal.ZERO, hdr.total(), "Kurangi Persediaan")));
+                        new JournalService.JournalLine(
+                            accDet.resolveAccountCode(context.tenantId(), context.companyId(), "PURCHASE_RETURN", "AP"),
+                            hdr.total(), BigDecimal.ZERO, "Potong Hutang Supplier"),
+                        new JournalService.JournalLine(
+                            accDet.resolveAccountCode(context.tenantId(), context.companyId(), "PURCHASE_RETURN", "INVENTORY"),
+                            BigDecimal.ZERO, hdr.total(), "Kurangi Persediaan")));
 
         setReturnStatus(id, "POSTED");
     }
@@ -513,8 +521,12 @@ public class UiPurchaseReturnController {
                     "PURCHASE_RETURN_REVERSE", "Unpost Retur Pembelian " + hdr.docNo(),
                     "PURCHASE_RETURN_REVERSE", id,
                     List.of(
-                            new JournalService.JournalLine("1301", hdr.total(), BigDecimal.ZERO, "Persediaan (Reversal)"),
-                            new JournalService.JournalLine("2101", BigDecimal.ZERO, hdr.total(), "Hutang Usaha (Reversal)")));
+                            new JournalService.JournalLine(
+                                accDet.resolveAccountCode(context.tenantId(), context.companyId(), "PURCHASE_RETURN_REVERSAL", "INVENTORY"),
+                                hdr.total(), BigDecimal.ZERO, "Persediaan (Reversal)"),
+                            new JournalService.JournalLine(
+                                accDet.resolveAccountCode(context.tenantId(), context.companyId(), "PURCHASE_RETURN_REVERSAL", "AP"),
+                                BigDecimal.ZERO, hdr.total(), "Hutang Usaha (Reversal)")));
         }
 
         setReturnStatus(id, "DRAFT");
