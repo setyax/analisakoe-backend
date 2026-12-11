@@ -233,7 +233,12 @@ if (hdr.getPoId() != null) {
 	
 	    /**
      * Validasi: total qty yang akan diterima untuk tiap item
-     * (dari GRN ini + GRN lain non-VOID untuk PO yang sama) <= qty PO item tersebut.
+     * (dari GRN ini + SEMUA GRN lain non-VOID untuk PO yang sama,
+     * TERMASUK GRN yang masih DRAFT) <= qty PO item tersebut.
+     *
+     * GRN DRAFT ikut dihitung karena dia "menahan" sisa qty PO:
+     * kalau di-skip, beberapa GRN DRAFT bisa saling menumpuk
+     * hingga total penerimaan melebihi qty PO.
      *
      * @param po            header PO
      * @param excludeGrnId  id GRN yang SEDANG diedit (agar tidak dobel-hitung). null untuk GRN baru.
@@ -252,7 +257,7 @@ if (hdr.getPoId() != null) {
         for (GrnHdr other : grnRepo.findByTenantIdAndCompanyIdAndPoId(
                 po.getTenantId(), po.getCompanyId(), po.getId())) {
             if (excludeGrnId != null && excludeGrnId.equals(other.getId())) continue;
-            if ("VOID".equals(other.getStatus()) || "DRAFT".equals(other.getStatus())) continue;
+            if ("VOID".equals(other.getStatus())) continue;
             for (var d : other.getDetails()) {
                 if (d.getQtyReceived() != null) {
                     otherQty.merge(d.getItemId(), d.getQtyReceived(), BigDecimal::add);
@@ -278,8 +283,9 @@ if (hdr.getPoId() != null) {
                 throw new BusinessException(
                     "Qty item #" + itemId + " melebihi PO. " +
                     "PO=" + p.toPlainString() +
-                    ", sudah diterima GRN lain=" + o.toPlainString() +
-                    ", GRN ini=" + t.toPlainString()
+                    ", sudah diterima/ditahan GRN lain=" + o.toPlainString() +
+                    ", GRN ini=" + t.toPlainString() +
+                    ", sisa boleh diterima=" + p.subtract(o).max(BigDecimal.ZERO).toPlainString()
                 );
             }
         }
