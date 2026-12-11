@@ -224,6 +224,7 @@
                 <button type="button" onclick="removeRow(this)" style="color:red; border:none; background:none; cursor:pointer;">✕</button>
             </td>
         </tr>
+    </template>
             </div>
         </section>
     </main>
@@ -570,11 +571,17 @@
         function togglePrSelection() {
             const source = document.getElementById('poSource').value;
             const prDiv = document.getElementById('prSelectionDiv');
+            const prSelect = prDiv ? prDiv.querySelector('select[name="prId"]') : null;
 
             if (source === 'FROM_PR') {
                 prDiv.style.display = 'block';
+                if (prSelect) prSelect.disabled = false; // enable untuk submit
             } else {
                 prDiv.style.display = 'none';
+                if (prSelect) {
+                    prSelect.value = '';      // kosongkan value
+                    prSelect.disabled = true; // disable agar TIDAK ter-submit
+                }
                 if (!window.location.href.includes('/edit')) {
                     clearAllRows();
                 }
