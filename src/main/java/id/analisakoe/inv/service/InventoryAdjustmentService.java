@@ -1,6 +1,7 @@
 package id.analisakoe.inv.service;
 
 import id.analisakoe.common.BusinessException;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionLine;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionRequest;
@@ -16,9 +17,11 @@ import java.util.List;
 public class InventoryAdjustmentService {
     private final InventoryService invService;
     private final JournalService journalService;
+    private final AccountDeterminationService accDet;
 
-    public InventoryAdjustmentService(InventoryService invService, JournalService journalService) {
-        this.invService = invService; this.journalService = journalService;
+    public InventoryAdjustmentService(InventoryService invService, JournalService journalService,
+                                      AccountDeterminationService accDet) {
+        this.invService = invService; this.journalService = journalService; this.accDet = accDet;
     }
 
     @Transactional
@@ -42,14 +45,22 @@ public class InventoryAdjustmentService {
         if ("DB".equals(type)) {
             // Adjustment DB (Tambah Stok)
             journalService.createJournal(tenantId, companyId, date, "INV_ADJ_DB", "Inventory Adjustment DB: " + remarks, List.of(
-                new JournalService.JournalLine("1301", totalValue, BigDecimal.ZERO, "Persediaan"),
-                new JournalService.JournalLine("8103", BigDecimal.ZERO, totalValue, "Pendapatan Selisih Persediaan")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, companyId, "INV_ADJ_DB", "INVENTORY"),
+                    totalValue, BigDecimal.ZERO, "Persediaan"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, companyId, "INV_ADJ_DB", "INV_GAIN"),
+                    BigDecimal.ZERO, totalValue, "Pendapatan Selisih Persediaan")
             ));
         } else {
             // Adjustment CR (Kurangi Stok)
             journalService.createJournal(tenantId, companyId, date, "INV_ADJ_CR", "Inventory Adjustment CR: " + remarks, List.of(
-                new JournalService.JournalLine("6197", totalValue, BigDecimal.ZERO, "Beban Selisih Persediaan"),
-                new JournalService.JournalLine("1301", BigDecimal.ZERO, totalValue, "Persediaan")
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, companyId, "INV_ADJ_CR", "INV_LOSS"),
+                    totalValue, BigDecimal.ZERO, "Beban Selisih Persediaan"),
+                new JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, companyId, "INV_ADJ_CR", "INVENTORY"),
+                    BigDecimal.ZERO, totalValue, "Persediaan")
             ));
         }
     }

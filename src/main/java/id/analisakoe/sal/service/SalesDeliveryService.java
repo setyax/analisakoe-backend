@@ -37,9 +37,10 @@ public class SalesDeliveryService {
     private final SalesInvoiceRepository invRepo;
     private final InventoryService invService;
     private final id.analisakoe.fin.service.JournalService journalService;
+    private final id.analisakoe.fin.service.AccountDeterminationService accDet;
 
-    public SalesDeliveryService(SalesOrderRepository soRepo, DeliveryOrderRepository doRepo, SalesInvoiceRepository invRepo, InventoryService invService, id.analisakoe.fin.service.JournalService journalService)  {
-        this.soRepo = soRepo; this.doRepo = doRepo; this.invRepo = invRepo; this.invService = invService; this.journalService = journalService;
+    public SalesDeliveryService(SalesOrderRepository soRepo, DeliveryOrderRepository doRepo, SalesInvoiceRepository invRepo, InventoryService invService, id.analisakoe.fin.service.JournalService journalService, id.analisakoe.fin.service.AccountDeterminationService accDet)  {
+        this.soRepo = soRepo; this.doRepo = doRepo; this.invRepo = invRepo; this.invService = invService; this.journalService = journalService; this.accDet = accDet;
     }
 
         @Transactional
@@ -179,10 +180,20 @@ public class SalesDeliveryService {
 
         SalesOrderHdr so = soRepo.findById(hdr.getDoId()).orElseThrow(); // Note: usually via DO->SO, but this is simplified
 
+        Long tId = hdr.getTenantId(), cId = hdr.getCompanyId();
+        BigDecimal tax = so != null && so.getTaxAmount() != null ? so.getTaxAmount() : java.math.BigDecimal.ZERO;
+        BigDecimal dpp = hdr.getTotalAmount().subtract(tax);
+
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "SALES", "Auto-Journal Sales Invoice " + hdr.getDocNo(), java.util.List.of(
-            new id.analisakoe.fin.service.JournalService.JournalLine("1201", hdr.getTotalAmount(), java.math.BigDecimal.ZERO, "Piutang Usaha"),
-            new id.analisakoe.fin.service.JournalService.JournalLine("4101", java.math.BigDecimal.ZERO, hdr.getTotalAmount().subtract(so != null ? so.getTaxAmount() : java.math.BigDecimal.ZERO), "Pendapatan Penjualan"),
-            new id.analisakoe.fin.service.JournalService.JournalLine("2201", java.math.BigDecimal.ZERO, so != null ? so.getTaxAmount() : java.math.BigDecimal.ZERO, "Hutang PPN")
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES", "AR"),
+                hdr.getTotalAmount(), java.math.BigDecimal.ZERO, "Piutang Usaha"),
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES", "SALES_REV"),
+                java.math.BigDecimal.ZERO, dpp, "Pendapatan Penjualan"),
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES", "PPN_KELUARAN"),
+                java.math.BigDecimal.ZERO, tax, "PPN Keluaran")
         ));
 
         hdr.setStatus("POSTED");
@@ -194,10 +205,22 @@ public class SalesDeliveryService {
         if ("VOID".equals(hdr.getStatus())) throw new BusinessException("Invoice sudah VOID.");
 
         // Jika invoice sudah POSTED, buat Jurnal Pembalik
+        // (memisahkan DPP dan PPN — konsisten dengan jurnal SALES & unpostInvoice)
         if ("POSTED".equals(hdr.getStatus())) {
+            Long tId = hdr.getTenantId(), cId = hdr.getCompanyId();
+            BigDecimal taxRev = hdr.getTaxAmount() != null ? hdr.getTaxAmount() : java.math.BigDecimal.ZERO;
+            BigDecimal dppRev = hdr.getTotalAmount().subtract(taxRev);
+
             journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "REVERSE", "Jurnal Pembalik: " + hdr.getDocNo(), java.util.List.of(
-                new id.analisakoe.fin.service.JournalService.JournalLine("4101", hdr.getTotalAmount(), java.math.BigDecimal.ZERO, "Pendapatan (Reversal)"),
-                new id.analisakoe.fin.service.JournalService.JournalLine("1201", java.math.BigDecimal.ZERO, hdr.getTotalAmount(), "Piutang (Reversal)")
+                new id.analisakoe.fin.service.JournalService.JournalLine(
+                    accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "SALES_REV"),
+                    dppRev, java.math.BigDecimal.ZERO, "Pendapatan (Reversal)"),
+                new id.analisakoe.fin.service.JournalService.JournalLine(
+                    accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "PPN_KELUARAN"),
+                    taxRev, java.math.BigDecimal.ZERO, "PPN Keluaran (Reversal)"),
+                new id.analisakoe.fin.service.JournalService.JournalLine(
+                    accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "AR"),
+                    java.math.BigDecimal.ZERO, hdr.getTotalAmount(), "Piutang (Reversal)")
             ));
         }
 
@@ -237,12 +260,19 @@ public class SalesDeliveryService {
         if (!"POSTED".equals(hdr.getStatus())) throw new BusinessException("Hanya Invoice POSTED yang bisa di-Unpost.");
 
         // 1. Buat Jurnal Pembalik (Reversal)
-        // Asumsi jurnal awal: Debit AR (Total), Kredit Pendapatan (DPP), Kredit PPN (Tax)
+        // Jurnal awal: Debit AR (Total), Kredit Pendapatan (DPP), Kredit PPN (Tax)
         BigDecimal dpp = hdr.getTotalAmount().subtract(hdr.getTaxAmount());
+        Long tId = hdr.getTenantId(), cId = hdr.getCompanyId();
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "REVERSE", "Unpost Sales Invoice " + hdr.getDocNo(), java.util.List.of(
-            new id.analisakoe.fin.service.JournalService.JournalLine("4101", dpp, BigDecimal.ZERO, "Pendapatan (Reversal)"),
-            new id.analisakoe.fin.service.JournalService.JournalLine("2201", hdr.getTaxAmount(), BigDecimal.ZERO, "PPN (Reversal)"),
-            new id.analisakoe.fin.service.JournalService.JournalLine("1201", BigDecimal.ZERO, hdr.getTotalAmount(), "Piutang (Reversal)")
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "SALES_REV"),
+                dpp, BigDecimal.ZERO, "Pendapatan (Reversal)"),
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "PPN_KELUARAN"),
+                hdr.getTaxAmount(), BigDecimal.ZERO, "PPN Keluaran (Reversal)"),
+            new id.analisakoe.fin.service.JournalService.JournalLine(
+                accDet.resolveAccountCode(tId, cId, "SALES_REVERSAL", "AR"),
+                BigDecimal.ZERO, hdr.getTotalAmount(), "Piutang (Reversal)")
         ));
 
         // 2. Ubah Status ke DRAFT

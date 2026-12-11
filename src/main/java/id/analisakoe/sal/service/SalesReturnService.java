@@ -4,6 +4,7 @@ import id.analisakoe.common.BusinessException;
 import id.analisakoe.common.PageResponse;
 import id.analisakoe.context.ContextService;
 import id.analisakoe.core.service.NumberRangeService;
+import id.analisakoe.fin.service.AccountDeterminationService;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionLine;
 import id.analisakoe.inv.dto.InventoryDtos.TransactionRequest;
@@ -51,6 +52,7 @@ public class SalesReturnService {
     private final ItemRepository itemRepo;
     private final UomRepository uomRepo;
     private final SalesInvoiceRepository invoiceRepo;
+    private final AccountDeterminationService accDet;
 
     public SalesReturnService(SalesReturnRepository repo,
                               InventoryService invService,
@@ -61,7 +63,8 @@ public class SalesReturnService {
                               WarehouseRepository warehouseRepo,
                               ItemRepository itemRepo,
                               UomRepository uomRepo,
-                              SalesInvoiceRepository invoiceRepo) {
+                              SalesInvoiceRepository invoiceRepo,
+                              AccountDeterminationService accDet) {
         this.repo = repo;
         this.invService = invService;
         this.journalService = journalService;
@@ -72,6 +75,7 @@ public class SalesReturnService {
         this.itemRepo = itemRepo;
         this.uomRepo = uomRepo;
         this.invoiceRepo = invoiceRepo;
+        this.accDet = accDet;
     }
 
     @Transactional(readOnly = true)
@@ -175,12 +179,18 @@ public class SalesReturnService {
         BigDecimal dpp = hdr.getTotalAmount().subtract(hdr.getTaxAmount());
         List<JournalService.JournalLine> lines = new ArrayList<>();
         if (dpp.signum() > 0) {
-            lines.add(new JournalService.JournalLine("4102", dpp, BigDecimal.ZERO, "Retur Penjualan"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN", "SALES_RETURN"),
+                dpp, BigDecimal.ZERO, "Retur Penjualan"));
         }
         if (hdr.getTaxAmount() != null && hdr.getTaxAmount().signum() > 0) {
-            lines.add(new JournalService.JournalLine("2201", hdr.getTaxAmount(), BigDecimal.ZERO, "Pengurangan PPN"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN", "PPN_KELUARAN"),
+                hdr.getTaxAmount(), BigDecimal.ZERO, "Pengurangan PPN"));
         }
-        lines.add(new JournalService.JournalLine("1201", BigDecimal.ZERO, hdr.getTotalAmount(), "Pengurangan Piutang"));
+        lines.add(new JournalService.JournalLine(
+            accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN", "AR"),
+            BigDecimal.ZERO, hdr.getTotalAmount(), "Pengurangan Piutang"));
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "SALES_RETURN",
             "Retur Penjualan " + hdr.getDocNo(), lines);
 
@@ -207,12 +217,17 @@ public class SalesReturnService {
         BigDecimal dpp = hdr.getTotalAmount().subtract(hdr.getTaxAmount());
         List<JournalService.JournalLine> lines = new ArrayList<>();
         lines.add(new JournalService.JournalLine(
-            "1201", hdr.getTotalAmount(), BigDecimal.ZERO, "Piutang Usaha (Reversal Retur)"));
+            accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN_REVERSE", "AR"),
+            hdr.getTotalAmount(), BigDecimal.ZERO, "Piutang Usaha (Reversal Retur)"));
         if (dpp.signum() > 0) {
-            lines.add(new JournalService.JournalLine("4102", BigDecimal.ZERO, dpp, "Retur Penjualan (Reversal)"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN_REVERSE", "SALES_RETURN"),
+                BigDecimal.ZERO, dpp, "Retur Penjualan (Reversal)"));
         }
         if (hdr.getTaxAmount() != null && hdr.getTaxAmount().signum() > 0) {
-            lines.add(new JournalService.JournalLine("2201", BigDecimal.ZERO, hdr.getTaxAmount(), "PPN (Reversal)"));
+            lines.add(new JournalService.JournalLine(
+                accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "SALES_RETURN_REVERSE", "PPN_KELUARAN"),
+                BigDecimal.ZERO, hdr.getTaxAmount(), "PPN Keluaran (Reversal)"));
         }
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "SALES_RETURN_REVERSE",
             "Unpost Retur Penjualan " + hdr.getDocNo(), lines);

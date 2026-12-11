@@ -29,6 +29,9 @@ public class DeliveryOrderService {
     @Autowired
     private id.analisakoe.fin.service.JournalService journalService;
 
+    @Autowired
+    private id.analisakoe.fin.service.AccountDeterminationService accDet;
+
     @Transactional(readOnly = true)
     public String previewDocNo(Long compId) {
         return buildDocNo(compId);
@@ -370,8 +373,12 @@ public class DeliveryOrderService {
             if (existing == 0) {
                 String note = "HPP " + giDocNo + " dari DO " + docNo;
                 journalService.createJournal(tenantId, compId, docDate, "COGS", note, java.util.List.of(
-                    new id.analisakoe.fin.service.JournalService.JournalLine("5101", giCost, BigDecimal.ZERO, "HPP " + giDocNo),
-                    new id.analisakoe.fin.service.JournalService.JournalLine("1301", BigDecimal.ZERO, giCost, "Persediaan keluar " + giDocNo)));
+                    new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS", "COGS"),
+                        giCost, BigDecimal.ZERO, "HPP " + giDocNo),
+                    new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS", "INVENTORY"),
+                        BigDecimal.ZERO, giCost, "Persediaan keluar " + giDocNo)));
                 em.createNativeQuery(
                     "UPDATE fin.journal_hdr SET ref_type = 'DO_GI', ref_id = :giId " +
                     "WHERE id = (SELECT id FROM fin.journal_hdr WHERE journal_type = 'COGS' AND remarks = :note ORDER BY id DESC LIMIT 1)")
@@ -495,12 +502,16 @@ public class DeliveryOrderService {
         Long soId = h[2] == null ? null : ((Number) h[2]).longValue();
         if (soId != null) updateSOStatus(soId);
 
-        // Jurnal pembalik HPP: Debit 1301 Persediaan / Kredit 5101 HPP
+        // Jurnal pembalik HPP: Debit INVENTORY / Kredit COGS
         if (reversedTotal.compareTo(BigDecimal.ZERO) > 0) {
             journalService.createJournal(tenantId, compId, reversalDate, "COGS_REVERSAL",
                 "Pembalik HPP reversal " + originalDocNo + " untuk DO " + doNo, java.util.List.of(
-                    new id.analisakoe.fin.service.JournalService.JournalLine("1301", reversedTotal, BigDecimal.ZERO, "Persediaan kembali " + reversalDocNo),
-                    new id.analisakoe.fin.service.JournalService.JournalLine("5101", BigDecimal.ZERO, reversedTotal, "HPP dibalik " + reversalDocNo)));
+                    new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "INVENTORY"),
+                        reversedTotal, BigDecimal.ZERO, "Persediaan kembali " + reversalDocNo),
+                    new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "COGS"),
+                        BigDecimal.ZERO, reversedTotal, "HPP dibalik " + reversalDocNo)));
         }
         return reversalDocNo;
     }
