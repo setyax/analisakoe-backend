@@ -114,8 +114,10 @@ public class UiCostCenterController {
                   .setParameter("code", code).setParameter("name", name).setParameter("parent", parentId).setParameter("active", isActive).executeUpdate();
                 ra.addFlashAttribute("success", "Cost Center berhasil ditambahkan.");
             } else {
-                em.createNativeQuery("UPDATE fin.cost_center SET code=:code, name=:name, parent_id=:parent, is_active=:active " +
-                        "WHERE id=:id AND tenant_id = :tenantId AND company_id = :compId")
+                em.createNativeQuery("""
+    UPDATE fin.cost_center SET code=:code, name=:name, parent_id=:parent, is_active=:active
+    WHERE id=:id AND tenant_id = :tenantId AND company_id = :compId
+    """)
                   .setParameter("code", code).setParameter("name", name).setParameter("parent", parentId).setParameter("active", isActive)
                   .setParameter("id", id)
                   .setParameter("tenantId", tenantId).setParameter("compId", compId).executeUpdate();

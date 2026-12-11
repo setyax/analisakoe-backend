@@ -1220,10 +1220,11 @@ protected String doSavePo(Long tenantId, Long companyId, String docDate, Long su
     LocalDate parsedDate = LocalDate.parse(docDate);
     if (taxType == null || taxType.isEmpty()) taxType = "NO_TAX";
 
+    String poType = (prId != null && prId > 0) ? "FROM_PR" : "DIRECT";
     String sqlHdr = "INSERT INTO pur.purchase_order_hdr " +
         "(tenant_id, company_id, doc_no, doc_date, supplier_id, currency, remarks, status, " +
-        " total_amount, tax_type, tax_amount, created_at, pr_id) " +
-        "VALUES (:tenantId, :compId, :docNo, :docDate, :supplierId, :currency, :remarks, 'DRAFT', 0, :taxType, 0, NOW(), :prId) " +
+        " total_amount, tax_type, tax_amount, created_at, pr_id, po_type) " +
+        "VALUES (:tenantId, :compId, :docNo, :docDate, :supplierId, :currency, :remarks, 'DRAFT', 0, :taxType, 0, NOW(), :prId, :poType) " +
         "RETURNING id";
 
     Long hdrId = ((Number) em.createNativeQuery(sqlHdr)
@@ -1236,6 +1237,7 @@ protected String doSavePo(Long tenantId, Long companyId, String docDate, Long su
         .setParameter("remarks", remarks)
         .setParameter("taxType", taxType)
         .setParameter("prId", prId)
+        .setParameter("poType", poType)
         .getSingleResult()).longValue();
 
     BigDecimal grandTotal = BigDecimal.ZERO;
