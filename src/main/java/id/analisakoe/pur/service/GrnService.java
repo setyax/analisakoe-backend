@@ -46,6 +46,30 @@ public class GrnService {
             .orElseThrow(() -> new BusinessException("PO tidak ditemukan pada company aktif."));
     }
 
+    /**
+     * PO dianggap lunas bila setiap line-nya sudah diterima >= qty PO,
+     * menghitung semua GRN non-VOID (termasuk DRAFT) untuk PO tersebut.
+     * Konsisten dengan perhitungan sisa di UiGrnController /api/po-details.
+     */
+    private boolean isPoFullyReceived(Long poId) {
+        PurchaseOrderHdr po = poRepo.findById(poId).orElse(null);
+        if (po == null) return false;
+        Map<Long, BigDecimal> received = new HashMap<>();
+        for (GrnHdr g : grnRepo.findByPoId(poId)) {
+            if ("VOID".equals(g.getStatus())) continue;
+            for (GrnDtl d : g.getDetails()) {
+                received.merge(d.getItemId(),
+                    d.getQtyReceived() != null ? d.getQtyReceived() : BigDecimal.ZERO,
+                    BigDecimal::add);
+            }
+        }
+        for (var d : po.getDetails()) {
+            BigDecimal r = received.getOrDefault(d.getItemId(), BigDecimal.ZERO);
+            if (d.getQty() == null || r.compareTo(d.getQty()) < 0) return false;
+        }
+        return !po.getDetails().isEmpty();
+    }
+
     @Transactional
     public void createGrn(Long poId, LocalDate date, String remarks, List<LineReq> lines) {
         PurchaseOrderHdr po = ownedPo(poId);
@@ -108,10 +132,12 @@ if (hdr.getPoId() != null) {
 
         fiscalPeriodGuard.assertOpen(hdr.getTenantId(), hdr.getCompanyId(), hdr.getDocDate(), "GRN", hdr.getDocNo());
 
-        // 1. Update Status PO menjadi RECEIVED
+        // 1. Update Status PO menjadi RECEIVED hanya jika seluruh line PO
+        //    sudah diterima penuh; penerimaan parsial tetap CONFIRMED agar
+        //    sisa qty masih bisa diterima lewat GRN berikutnya.
         PurchaseOrderHdr po = poRepo.findById(hdr.getPoId()).orElse(null);
         if (po != null) {
-            po.setStatus("RECEIVED");
+            po.setStatus(isPoFullyReceived(po.getId()) ? "RECEIVED" : "CONFIRMED");
             poRepo.save(po);
         }
 
@@ -143,14 +169,18 @@ if (hdr.getPoId() != null) {
         // Jangan membuat Inventory OUT di sini.
         // StockValuationService pada controller sudah melakukan satu kali OUT.
 
-        PurchaseOrderHdr po = poRepo.findById(hdr.getPoId()).orElse(null);
-        if (po != null) {
-            po.setStatus("CONFIRMED");
-            poRepo.save(po);
-        }
-
+        // Tandai DRAFT lebih dulu agar GRN ini tidak ikut terhitung
+        // dalam pengecekan lunas di bawah.
         hdr.setStatus("DRAFT");
         grnRepo.save(hdr);
+
+        PurchaseOrderHdr po = poRepo.findById(hdr.getPoId()).orElse(null);
+        if (po != null) {
+            // Setelah reversal, PO kembali CONFIRMED kecuali masih lunas
+            // diterima oleh GRN CONFIRMED lain.
+            po.setStatus(isPoFullyReceived(po.getId()) ? "RECEIVED" : "CONFIRMED");
+            poRepo.save(po);
+        }
     }
 
     @Transactional

@@ -127,10 +127,31 @@ public class UiGrnController {
         model.addAttribute("pageTitle", "Penerimaan Barang (GRN)");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
 
-        var availablePos = poRepo.findByTenantIdAndCompanyIdOrderByIdDesc(
-                context.tenantId(), context.companyId(),
-                org.springframework.data.domain.PageRequest.of(0, 100))
-            .getContent().stream().filter(p -> "CONFIRMED".equals(p.getStatus())).toList();
+        // Hanya PO berstatus CONFIRMED yang masih punya sisa qty:
+        // minimal satu line PO dengan qty > total qty_received dari GRN non-VOID
+        // (konsisten dengan perhitungan sisa di /api/po-details/{id}).
+        String availablePoSql =
+            "SELECT h.id, h.doc_no FROM pur.purchase_order_hdr h " +
+            "WHERE h.tenant_id = :tenantId AND h.company_id = :companyId AND h.status = 'CONFIRMED' " +
+            "AND EXISTS (SELECT 1 FROM pur.purchase_order_dtl d " +
+            "  WHERE d.header_id = h.id " +
+            "  AND d.qty > COALESCE((SELECT SUM(g.qty_received) FROM pur.grn_dtl g " +
+            "    JOIN pur.grn_hdr gh ON gh.id = g.header_id " +
+            "    WHERE gh.po_id = h.id AND gh.status <> 'VOID' AND g.item_id = d.item_id " +
+            "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId), 0)) " +
+            "ORDER BY h.id DESC";
+        @SuppressWarnings("unchecked")
+        List<Object[]> poRows = em.createNativeQuery(availablePoSql)
+                .setParameter("tenantId", context.tenantId())
+                .setParameter("companyId", context.companyId())
+                .getResultList();
+        var availablePos = new ArrayList<Map<String, Object>>();
+        for (Object[] row : poRows) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", row[0]);
+            m.put("docNo", row[1] != null ? row[1].toString() : "-");
+            availablePos.add(m);
+        }
         model.addAttribute("pos", availablePos);
         model.addAttribute("items", itemRepo.findByTenantIdAndDeletedAtIsNull(
                 context.tenantId(),
