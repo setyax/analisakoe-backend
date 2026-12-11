@@ -66,12 +66,16 @@
                 <!-- ACTION BUTTONS -->
                 <div style="background:#e2e8f0; padding:10px; border-radius:5px; display:flex; gap:8px; flex-wrap:wrap;">
                     <a th:href="@{/ui/finance/receipts/new}" style="background:#d97706; color:white; padding:6px 15px; border-radius:3px; text-decoration:none; font-weight:bold;">Insert</a>
+                    <button type="button" style="background:#0284c7; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('view')">View</button>
+                    <button type="button" style="background:#475569; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('edit')">Edit</button>
+                    <button type="button" style="background:#16a34a; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('confirm')">Confirm/Post</button>
+                    <button type="button" style="background:#7c3aed; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('unpost')">Unpost</button>
                     <button type="button" style="background:#dc2626; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('void')">Void</button>
                     <button type="button" style="background:#6b7280; color:white; padding:6px 15px; border:none; border-radius:3px; font-weight:bold; cursor:pointer;" onclick="doAction('delete')">Delete</button>
                 </div>
 
                 <div style="margin-top:10px; font-size:12px; color:#64748b;">
-                    Pilih baris dengan menekan bulatan di kolom kiri, lalu klik tombol aksi.
+                    Pilih baris dengan menekan bulatan di kolom kiri, lalu klik tombol aksi. Receipt POSTED harus <b>Unpost</b> dulu sebelum bisa di-<b>Void</b>.
                 </div>
             </div>
         </section>
@@ -92,20 +96,32 @@
         const status = selected.getAttribute('data-status');
         const baseUrl = CONTEXT_PATH + 'ui/finance/receipts/' + id;
 
-        if (action === 'void' && status === 'VOID') {
-            alert('Receipt sudah VOID.'); return;
+        if (action === 'view') { window.location.href = baseUrl + '/view'; return; }
+        if (action === 'edit') {
+            if (status === 'VOID') { alert('Receipt VOID tidak bisa diedit.'); return; }
+            window.location.href = baseUrl + '/edit'; return;
         }
-        if (action === 'delete' && status !== 'DRAFT') {
-            alert('Hanya receipt DRAFT yang bisa dihapus. Gunakan VOID untuk receipt POSTED.'); return;
+        if (action === 'confirm') {
+            if (status !== 'DRAFT') { alert('Hanya receipt DRAFT yang bisa dikonfirmasi/diposting.'); return; }
+            if (!confirm('Konfirmasi/Post receipt ini?')) return;
+            submitForm(baseUrl + '/confirm'); return;
         }
-
+        if (action === 'unpost') {
+            if (status !== 'POSTED') { alert('Hanya receipt POSTED yang bisa di-unpost.'); return; }
+            if (!confirm('Unpost receipt ini? Status kembali DRAFT. Alokasi invoice akan direverse dan jurnal reversal dibuat.')) return;
+            submitForm(baseUrl + '/unpost'); return;
+        }
         if (action === 'void') {
-            if (!confirm('Void receipt ini? Invoice akan di-reverse.')) return;
-        } else if (action === 'delete') {
-            if (!confirm('Hapus receipt ini?')) return;
+            if (status === 'VOID') { alert('Receipt sudah VOID.'); return; }
+            if (status === 'POSTED') { alert('Receipt POSTED harus di-unpost dulu sebelum void.'); return; }
+            if (!confirm('Void receipt DRAFT ini?')) return;
+            submitForm(baseUrl + '/void'); return;
         }
-
-        submitForm(baseUrl + '/' + action);
+        if (action === 'delete') {
+            if (status !== 'DRAFT') { alert('Hanya receipt DRAFT yang bisa dihapus. Unpost dulu jika POSTED, atau gunakan VOID sesuai kebijakan.'); return; }
+            if (!confirm('Hapus receipt ini?')) return;
+            submitForm(baseUrl + '/delete'); return;
+        }
     }
 
     function submitForm(url) {

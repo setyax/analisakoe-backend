@@ -118,7 +118,10 @@ public class UiPurchasingController {
     }
 
     @GetMapping("/pr/new")
-    public String newPr(HttpSession session, Model model) {
+    public String newPr(HttpSession session, Model model,
+                        @RequestParam(required = false) Long itemId,
+                        @RequestParam(required = false) BigDecimal qty,
+                        @RequestParam(required = false) Long uomId) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         Long compId = user.getActiveCompanyId(); // Auto-Injected by Wizard
         model.addAttribute("user", user);
@@ -127,7 +130,12 @@ public class UiPurchasingController {
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("isNew", true);
         model.addAttribute("prId", null);
-        
+
+        // Pass pre-selection parameters to template
+        model.addAttribute("preItemId", itemId);
+        model.addAttribute("preQty", qty);
+        model.addAttribute("preUomId", uomId);
+
         try {
             List<Object[]> itemsRaw = em.createNativeQuery(
                 "SELECT id, code, name FROM md.item " +
@@ -216,15 +224,19 @@ public class UiPurchasingController {
     public String confirmPr(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         try {
-            em.createNativeQuery("UPDATE pur.purchase_request_hdr SET status = 'CONFIRMED' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_request_hdr SET status = 'CONFIRMED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
               .setParameter("id", id)
               .setParameter("tenantId", context.tenantId())
               .setParameter("companyId", context.companyId())
               .executeUpdate();
             ra.addFlashAttribute("success", "PR berhasil di-confirm.");
-            List<?> dn = em.createNativeQuery("SELECT doc_no FROM pur.purchase_request_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> dn = em.createNativeQuery("""
+    SELECT doc_no FROM pur.purchase_request_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -241,8 +253,10 @@ public class UiPurchasingController {
     @Transactional
     public String unconfirmPr(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE pur.purchase_request_hdr SET status = 'DRAFT' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_request_hdr SET status = 'DRAFT'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
               .setParameter("id", id)
               .setParameter("tenantId", context.tenantId())
               .setParameter("companyId", context.companyId())
@@ -256,8 +270,10 @@ public class UiPurchasingController {
     @Transactional
     public String voidPr(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE pur.purchase_request_hdr SET status = 'VOID' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_request_hdr SET status = 'VOID'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
               .setParameter("id", id)
               .setParameter("tenantId", context.tenantId())
               .setParameter("companyId", context.companyId())
@@ -271,8 +287,10 @@ public class UiPurchasingController {
     @Transactional
     public String deletePr(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            List<?> statusList = em.createNativeQuery("SELECT status FROM pur.purchase_request_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> statusList = em.createNativeQuery("""
+    SELECT status FROM pur.purchase_request_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -297,8 +315,10 @@ public class UiPurchasingController {
 
             em.createNativeQuery("DELETE FROM pur.purchase_request_dtl WHERE header_id = :id")
                 .setParameter("id", id).executeUpdate();
-            em.createNativeQuery("DELETE FROM pur.purchase_request_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    DELETE FROM pur.purchase_request_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -518,8 +538,10 @@ public class UiPurchasingController {
                            @RequestParam(value = "qty", required = false) ArrayList<BigDecimal> qtys,
                            RedirectAttributes ra) {
         try {
-            List<?> statusList = em.createNativeQuery("SELECT status FROM pur.purchase_request_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> statusList = em.createNativeQuery("""
+    SELECT status FROM pur.purchase_request_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -534,8 +556,10 @@ public class UiPurchasingController {
                 return "redirect:/ui/purchasing/pr";
             }
 
-            em.createNativeQuery("UPDATE pur.purchase_request_hdr SET doc_date = :docDate, remarks = :remarks " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_request_hdr SET doc_date = :docDate, remarks = :remarks
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("docDate", docDate)
                 .setParameter("remarks", remarks)
                 .setParameter("id", id)
@@ -1278,8 +1302,10 @@ protected String doSavePo(Long tenantId, Long companyId, String docDate, Long su
         }
     }
 
-    em.createNativeQuery("UPDATE pur.purchase_order_hdr SET total_amount = :total, tax_amount = :taxAmt " +
-      "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+    em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET total_amount = :total, tax_amount = :taxAmt
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
       .setParameter("total", grandTotal)
       .setParameter("taxAmt", totalTax)
       .setParameter("id", hdrId)
@@ -1288,8 +1314,10 @@ protected String doSavePo(Long tenantId, Long companyId, String docDate, Long su
       .executeUpdate();
 
     if (prId != null && prId > 0) {
-        em.createNativeQuery("UPDATE pur.purchase_request_hdr SET status = 'PO_CREATED' " +
-          "WHERE id = :prId AND tenant_id = :tenantId AND company_id = :companyId")
+        em.createNativeQuery("""
+    UPDATE pur.purchase_request_hdr SET status = 'PO_CREATED'
+    WHERE id = :prId AND tenant_id = :tenantId AND company_id = :companyId
+    """)
           .setParameter("prId", prId)
           .setParameter("tenantId", tenantId)
           .setParameter("companyId", companyId)
@@ -1491,9 +1519,11 @@ private String rootMessage(Throwable t) {
                 LocalDate parsedDate = LocalDate.parse(docDate);
                 String taxTypeLocal = (taxType == null || taxType.isEmpty()) ? "NO_TAX" : taxType;
 
-                em.createNativeQuery("UPDATE pur.purchase_order_hdr SET doc_date = :docDate, supplier_id = :supplierId, " +
-                                     "currency = :currency, remarks = :remarks, tax_type = :taxType " +
-                                     "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+                em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET doc_date = :docDate, supplier_id = :supplierId,
+    currency = :currency, remarks = :remarks, tax_type = :taxType
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                     .setParameter("tenantId", context.tenantId())
                     .setParameter("companyId", context.companyId())
                     .setParameter("docDate", parsedDate)
@@ -1553,10 +1583,12 @@ private String rootMessage(Throwable t) {
                         totalTax = totalTax.add(calc.taxAmount());
                         grandTotal = grandTotal.add(calc.lineTotal());
 
-                        Long dtlId = ((Number) em.createNativeQuery("INSERT INTO pur.purchase_order_dtl " +
-                                             "(header_id, item_id, uom_id, qty, price, subtotal, price_source, condition_type, price_unit) " +
-                                             "VALUES (:hdrId, :itemId, :uomId, :qty, :price, :subtotal, :priceSource, :conditionType, :priceUnit) " +
-                                             "RETURNING id")
+                        Long dtlId = ((Number) em.createNativeQuery("""
+    INSERT INTO pur.purchase_order_dtl
+    (header_id, item_id, uom_id, qty, price, subtotal, price_source, condition_type, price_unit)
+    VALUES (:hdrId, :itemId, :uomId, :qty, :price, :subtotal, :priceSource, :conditionType, :priceUnit)
+    RETURNING id
+    """)
                             .setParameter("hdrId", id)
                             .setParameter("itemId", itemId)
                             .setParameter("uomId", uomId)
@@ -1574,8 +1606,10 @@ private String rootMessage(Throwable t) {
                     }
                 }
 
-                em.createNativeQuery("UPDATE pur.purchase_order_hdr SET total_amount = :total, tax_amount = :taxAmt " +
-                        "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+                em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET total_amount = :total, tax_amount = :taxAmt
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                     .setParameter("total", grandTotal).setParameter("taxAmt", totalTax).setParameter("id", id)
                     .setParameter("tenantId", context.tenantId())
                     .setParameter("companyId", context.companyId())
@@ -1594,15 +1628,19 @@ private String rootMessage(Throwable t) {
     public String confirmPo(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         try {
-            em.createNativeQuery("UPDATE pur.purchase_order_hdr SET status = 'CONFIRMED' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET status = 'CONFIRMED'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
                 .executeUpdate();
             ra.addFlashAttribute("success", "PO berhasil di-confirm.");
-            List<?> dn = em.createNativeQuery("SELECT doc_no FROM pur.purchase_order_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> dn = em.createNativeQuery("""
+    SELECT doc_no FROM pur.purchase_order_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -1619,8 +1657,10 @@ private String rootMessage(Throwable t) {
     @Transactional
     public String unconfirmPo(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE pur.purchase_order_hdr SET status = 'DRAFT' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET status = 'DRAFT'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -1634,8 +1674,10 @@ private String rootMessage(Throwable t) {
     @Transactional
     public String voidPo(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            em.createNativeQuery("UPDATE pur.purchase_order_hdr SET status = 'VOID' " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    UPDATE pur.purchase_order_hdr SET status = 'VOID'
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -1649,8 +1691,10 @@ private String rootMessage(Throwable t) {
     @Transactional
     public String deletePo(@PathVariable Long id, RedirectAttributes ra) {
         try {
-            List<?> statusList = em.createNativeQuery("SELECT status FROM pur.purchase_order_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> statusList = em.createNativeQuery("""
+    SELECT status FROM pur.purchase_order_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -1664,8 +1708,10 @@ private String rootMessage(Throwable t) {
                 ra.addFlashAttribute("error", "Hanya PO berstatus DRAFT yang bisa dihapus. Status: " + status);
                 return "redirect:/ui/purchasing/po";
             }
-            List<?> grnRef = em.createNativeQuery("SELECT id FROM pur.grn_hdr " +
-                    "WHERE po_id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            List<?> grnRef = em.createNativeQuery("""
+    SELECT id FROM pur.grn_hdr
+    WHERE po_id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())
@@ -1675,8 +1721,10 @@ private String rootMessage(Throwable t) {
                 return "redirect:/ui/purchasing/po";
             }
             em.createNativeQuery("DELETE FROM pur.purchase_order_dtl WHERE header_id = :id").setParameter("id", id).executeUpdate();
-            em.createNativeQuery("DELETE FROM pur.purchase_order_hdr " +
-                    "WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId")
+            em.createNativeQuery("""
+    DELETE FROM pur.purchase_order_hdr
+    WHERE id = :id AND tenant_id = :tenantId AND company_id = :companyId
+    """)
                 .setParameter("id", id)
                 .setParameter("tenantId", context.tenantId())
                 .setParameter("companyId", context.companyId())

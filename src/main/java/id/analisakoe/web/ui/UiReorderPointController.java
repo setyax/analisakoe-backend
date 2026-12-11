@@ -37,7 +37,8 @@ public class UiReorderPointController {
         // Cari item yang stoknya <= reorder_point
         String sql = "SELECT i.id, i.code, i.name, u.code as uom, " +
                      "COALESCE(i.reorder_point, 0) as reorder_point, COALESCE(i.min_stock, 0) as min_stock, " +
-                     "COALESCE((SELECT SUM(sb.qty) FROM inv.stock_balance sb WHERE sb.item_id = i.id), 0) as current_stock " +
+                     "COALESCE((SELECT SUM(sb.qty) FROM inv.stock_balance sb WHERE sb.item_id = i.id), 0) as current_stock, " +
+                     "i.base_uom_id " +
                      "FROM md.item i LEFT JOIN md.uom u ON i.base_uom_id = u.id " +
                      "WHERE i.deleted_at IS NULL AND COALESCE(i.reorder_point, 0) > 0 " +
                      "AND COALESCE((SELECT SUM(sb.qty) FROM inv.stock_balance sb WHERE sb.item_id = i.id), 0) <= COALESCE(i.reorder_point, 0) " +
@@ -55,6 +56,7 @@ public class UiReorderPointController {
                 map.put("reorderPoint", row[4]);
                 map.put("minStock", row[5]);
                 map.put("currentStock", row[6]);
+                map.put("baseUomId", row[7]);
                 // Berapa yang perlu dipesan (sampai min_stock atau 2x reorder_point)
                 BigDecimal cp = (BigDecimal) row[4];
                 BigDecimal cs = (BigDecimal) row[6];

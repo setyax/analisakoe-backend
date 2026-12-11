@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+                <h3 style="margin-top:0; margin-bottom:8px;">[F0304] Edit Customer Receipt</h3>
+                <div style="margin-bottom:16px; font-size:12px; color:#64748b;">Edit hanya info non-akuntansi (bank/metode/ref/remarks). Alokasi invoice & jurnal tidak diubah.</div>
+                <div th:if="${error}" style="margin-bottom:10px; padding:10px; background:#fee2e2; color:#991b1b; border-radius:4px;" th:text="${error}"></div>
+
+                <form data-ui-mutate th:action="@{'/ui/finance/receipts/' + ${receipt.id}}" method="post">
+                    <div style="display:grid; grid-template-columns:150px 1fr 150px 1fr; gap:15px; align-items:center; margin-bottom:25px; background:#f8fafc; padding:20px; border-radius:8px; border:1px solid #e2e8f0;">
+                        <label style="font-weight:600;">No. Receipt:</label>
+                        <input type="text" th:value="${receipt.docNo}" readonly style="padding:10px; border:1px solid #ddd; border-radius:4px; background:#f1f5f9;">
+
+                        <label style="font-weight:600;">Tanggal:</label>
+                        <input type="text" th:value="${receipt.docDate != null ? #temporals.format(receipt.docDate,'dd-MM-yyyy') : '-'}" readonly style="padding:10px; border:1px solid #ddd; border-radius:4px; background:#f1f5f9;">
+
+                        <label style="font-weight:600;">Customer:</label>
+                        <input type="text" th:value="${receipt.customerName}" readonly style="padding:10px; border:1px solid #ddd; border-radius:4px; background:#f1f5f9;">
+
+                        <label style="font-weight:600;">Jumlah:</label>
+                        <input type="text" th:value="'Rp ' + ${#numbers.formatDecimal(receipt.amount ?: 0, 1, 'POINT', 2, 'COMMA')}" readonly style="padding:10px; border:1px solid #ddd; border-radius:4px; background:#f1f5f9; font-weight:700;">
+
+                        <label style="font-weight:600;">Bank / Kas:</label>
+                        <select name="bankId" style="padding:10px; border:1px solid #ddd; border-radius:4px;">
+                            <option value="">-- Pilih Bank --</option>
+                            <option th:each="b : ${banks}" th:value="${b.id}" th:text="${b.name}" th:selected="${receipt.bankId != null and b.id == receipt.bankId}"></option>
+                        </select>
+
+                        <label style="font-weight:600;">Metode:</label>
+                        <select name="paymentMethod" style="padding:10px; border:1px solid #ddd; border-radius:4px;">
+                            <option value="TRANSFER" th:selected="${receipt.paymentMethod == 'TRANSFER'}">Transfer Bank</option>
+                            <option value="CASH" th:selected="${receipt.paymentMethod == 'CASH'}">Cash / Tunai</option>
+                            <option value="CHECK" th:selected="${receipt.paymentMethod == 'CHECK'}">Cek</option>
+                            <option value="GIRO" th:selected="${receipt.paymentMethod == 'GIRO'}">Giro</option>
+                        </select>
+
+                        <label style="font-weight:600;">No. Referensi:</label>
+                        <input type="text" name="refNo" th:value="${receipt.refNo}" style="padding:10px; border:1px solid #ddd; border-radius:4px;">
+
+                        <label style="font-weight:600;">Remarks:</label>
+                        <input type="text" name="remarks" th:value="${receipt.remarks}" style="padding:10px; border:1px solid #ddd; border-radius:4px;">
+                    </div>
+
+                    <div style="text-align:right; border-top:1px solid #eee; padding-top:20px;">
+                        <button data-ui-mutate type="submit" style="padding:10px 30px; background:#2563eb; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Save</button>
+                        <a th:href="@{/ui/finance/receipts}" style="padding:10px 30px; background:#64748b; color:white; border-radius:4px; text-decoration:none; font-weight:bold; margin-left:10px;">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

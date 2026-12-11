@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container" style="padding:20px; background:#fff; border-radius:8px; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h3 style="margin:0;">[F0304] View Customer Receipt</h3>
+                    <span th:text="${receipt.status}"
+                          th:styleappend="${receipt.status == 'POSTED' ? 'background:#dcfce7;color:#166534;' : (receipt.status == 'VOID' ? 'background:#fee2e2;color:#991b1b;' : 'background:#e2e8f0;color:#475569;')}"
+                          style="padding:4px 12px; border-radius:12px; font-size:12px; font-weight:700;">STATUS</span>
+                </div>
+
+                <div style="display:grid; grid-template-columns:170px 1fr 170px 1fr; gap:12px; background:#f8fafc; padding:18px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:18px;">
+                    <div style="font-weight:600;">No. Receipt</div><div th:text="${receipt.docNo}">-</div>
+                    <div style="font-weight:600;">Tanggal</div><div th:text="${receipt.docDate != null ? #temporals.format(receipt.docDate,'dd-MM-yyyy') : '-'}">-</div>
+                    <div style="font-weight:600;">Customer</div><div th:text="${receipt.customerName}">-</div>
+                    <div style="font-weight:600;">Bank/Kas</div><div th:text="${receipt.bankName}">-</div>
+                    <div style="font-weight:600;">Metode</div><div th:text="${receipt.paymentMethod}">-</div>
+                    <div style="font-weight:600;">No. Ref</div><div th:text="${receipt.refNo}">-</div>
+                    <div style="font-weight:600;">Jumlah</div><div style="font-weight:700;" th:text="'Rp ' + ${#numbers.formatDecimal(receipt.amount ?: 0, 1, 'POINT', 2, 'COMMA')}">Rp 0</div>
+                    <div style="font-weight:600;">Remarks</div><div th:text="${receipt.remarks}">-</div>
+                </div>
+
+                <h4 style="margin:0 0 10px 0; color:#1e293b;">Alokasi Invoice</h4>
+                <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:4px; margin-bottom:20px;">
+                    <table style="width:100%; border-collapse:collapse; font-size:13px;">
+                        <thead>
+                        <tr style="background:#1e293b; color:white;">
+                            <th style="padding:10px; text-align:left;">No. Invoice</th>
+                            <th style="padding:10px; text-align:right; width:180px;">Jumlah</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(allocations)}">
+                            <td colspan="2" style="padding:14px; text-align:center; color:#94a3b8;">Tidak ada alokasi invoice.</td>
+                        </tr>
+                        <tr th:each="a : ${allocations}" style="border-bottom:1px solid #eee;">
+                            <td style="padding:10px;" th:text="${a.invoiceNo}">-</td>
+                            <td style="padding:10px; text-align:right;" th:text="'Rp ' + ${#numbers.formatDecimal(a.amount ?: 0, 1, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex; gap:8px;">
+                    <a th:if="${receipt.status != 'VOID'}" th:href="@{'/ui/finance/receipts/' + ${receipt.id} + '/edit'}" style="background:#475569; color:white; padding:8px 16px; border-radius:4px; text-decoration:none; font-weight:600;">Edit</a>
+                    <a th:href="@{/ui/finance/receipts}" style="background:#64748b; color:white; padding:8px 16px; border-radius:4px; text-decoration:none; font-weight:600;">Back</a>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

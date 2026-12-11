@@ -181,6 +181,38 @@
         // Mode New (atau PR tanpa detail): mulai dengan satu baris kosong
         if (document.querySelectorAll('#itemBody tr').length === 0) addRow();
 
+        // Auto-select item from query parameters (from Reorder Point page)
+        const preItemId = /*[[${preItemId}]]*/ null;
+        const preQty = /*[[${preQty}]]*/ null;
+        const preUomId = /*[[${preUomId}]]*/ null;
+
+        if (preItemId || preQty || preUomId) {
+            const firstRow = document.querySelector('#itemBody tr');
+            if (firstRow) {
+                // Set item
+                if (preItemId) {
+                    const itemSelect = firstRow.querySelector('select[name="itemId"]');
+                    if (itemSelect) {
+                        itemSelect.value = preItemId;
+                    }
+                }
+                // Set qty
+                if (preQty) {
+                    const qtyInput = firstRow.querySelector('input[name="qty"]');
+                    if (qtyInput) {
+                        qtyInput.value = preQty;
+                    }
+                }
+                // Set UOM
+                if (preUomId) {
+                    const uomSelect = firstRow.querySelector('select[name="uomId"]');
+                    if (uomSelect) {
+                        uomSelect.value = preUomId;
+                    }
+                }
+            }
+        }
+
         // Qty tampil 2 desimal
         document.querySelectorAll('#itemBody input[name="qty"]').forEach(function (input) {
             const num = parseFloat(input.value);

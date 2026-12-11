@@ -1,5 +1,6 @@
 package id.analisakoe.web.ui;
 
+import id.analisakoe.core.menu.MenuService;
 import id.analisakoe.sal.service.DeliveryOrderService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -29,15 +30,17 @@ public class UiDeliveryOrderGoodsIssueController {
     private EntityManager em;
 
     private final DeliveryOrderService doService;
+    private final MenuService menuService;
 
-    public UiDeliveryOrderGoodsIssueController(DeliveryOrderService doService) {
+    public UiDeliveryOrderGoodsIssueController(DeliveryOrderService doService, MenuService menuService) {
         this.doService = doService;
+        this.menuService = menuService;
     }
 
     @GetMapping("/{id}/goods-issue")
     public String goodsIssuePage(@PathVariable Long id, HttpSession session, Model model) {
         Long compId = activeCompany(session);
-        return loadPage(id, compId, model, UUID.randomUUID().toString());
+        return loadPage(id, compId, model, session, UUID.randomUUID().toString());
     }
 
     @PostMapping("/{id}/goods-issue")
@@ -54,7 +57,7 @@ public class UiDeliveryOrderGoodsIssueController {
         } catch (Exception e) {
             log.error("Gagal Post Goods Issue untuk DO {}", id, e);
             model.addAttribute("error", rootMessage(e));
-            return loadPage(id, compId, model, idempotencyKey);
+            return loadPage(id, compId, model, session, idempotencyKey);
         }
     }
 
@@ -143,7 +146,13 @@ public class UiDeliveryOrderGoodsIssueController {
         return "redirect:/ui/sales/do/" + id + "/goods-issue";
     }
 
-    private String loadPage(Long id, Long compId, Model model, String idempotencyKey) {
+    private String loadPage(Long id, Long compId, Model model, HttpSession session, String idempotencyKey) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        if (user != null) {
+            model.addAttribute("user", user);
+            model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
+        }
+
         @SuppressWarnings("unchecked")
         List<Object[]> headers = em.createNativeQuery(
                 "SELECT h.id, h.tenant_id, h.doc_no, h.doc_date, h.status, h.warehouse_id, " +

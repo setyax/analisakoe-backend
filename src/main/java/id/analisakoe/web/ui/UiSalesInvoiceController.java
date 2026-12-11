@@ -137,7 +137,7 @@ public class UiSalesInvoiceController {
             "       WHERE dod.header_id = doh.id) " +
             "    > (SELECT COALESCE(SUM(sid.qty), 0) FROM sal.sales_invoice_dtl sid " +
             "       JOIN sal.sales_invoice_hdr sih ON sih.id = sid.header_id " +
-            "       WHERE sih.do_id = doh.id AND sih.status IN ('CONFIRMED','POSTED','PAID','PARTIAL')) " +
+            "       WHERE sih.do_id = doh.id AND sih.status IN ('DRAFT','CONFIRMED','POSTED','PAID','PARTIAL')) " +
             "ORDER BY doh.id DESC";
 
         List<Object[]> rows = em.createNativeQuery(sql)
@@ -356,7 +356,7 @@ public class UiSalesInvoiceController {
             "                 JOIN sal.sales_invoice_hdr sih ON sih.id = sid.header_id " +
             "                 WHERE sih.do_id = dod.header_id " +
             "                   AND sid.item_id = dod.item_id AND sid.uom_id = dod.uom_id " +
-            "                   AND sih.status IN ('CONFIRMED','POSTED','PAID','PARTIAL')), 0), " +
+            "                   AND sih.status IN ('DRAFT','CONFIRMED','POSTED','PAID','PARTIAL')), 0), " +
             "       sod.price " +
             "FROM sal.delivery_order_dtl dod " +
             "JOIN sal.delivery_order_hdr doh ON doh.id = dod.header_id " +
