@@ -21,8 +21,21 @@ public class AnomalyDetectionService {
 
     private final ContextService context;
 
-    public AnomalyDetectionService(ContextService context) {
+    @org.springframework.beans.factory.annotation.Value("${app.ai.base-url:https://api.openai.com/v1}")
+    private String aiBaseUrl;
+
+    @org.springframework.beans.factory.annotation.Value("${app.ai.api-key:}")
+    private String apiKey;
+
+    @org.springframework.beans.factory.annotation.Value("${app.ai.model:gpt-4o-mini}")
+    private String aiModel;
+
+    private final org.springframework.web.client.RestTemplate restTemplate;
+
+    public AnomalyDetectionService(ContextService context,
+                                   org.springframework.boot.web.client.RestTemplateBuilder restTemplateBuilder) {
         this.context = context;
+        this.restTemplate = restTemplateBuilder.build();
     }
 
     public record Finding(String severity, String module, String docType, Object docId,
@@ -35,6 +48,7 @@ public class AnomalyDetectionService {
     public List<Section> detectAll() {
         Long tenantId = context.tenantId();
         Long companyId = context.companyId();
+        java.util.Set<String> resolved = resolvedKeys(tenantId, companyId);
         List<Section> sections = new ArrayList<>();
         sections.add(apPostedWithoutJournal(tenantId, companyId));
         sections.add(arPostedWithoutJournal(tenantId, companyId));
@@ -47,7 +61,170 @@ public class AnomalyDetectionService {
         sections.add(grnAndApInvoiceWithoutJournal(tenantId, companyId));
         sections.add(duplicateVendorInvoices(tenantId, companyId));
         sections.add(negativeOrOrphanStockBalance(tenantId, companyId));
+        // Sembunyikan temuan yang sudah diselesaikan (RESOLVED/FALSE_POSITIVE)
+        if (!resolved.isEmpty()) {
+            for (Section s : sections) {
+                s.findings().removeIf(f -> resolved.contains(resKey(s.code(), f.docType(), f.docId())));
+            }
+        }
+        sections.removeIf(s -> s.findings().isEmpty());
         return sections;
+    }
+
+    /** Kunci resolusi: rule_code|doc_type|doc_id, konsisten dengan fin.anomaly_resolution. */
+    private static String resKey(String ruleCode, String docType, Object docId) {
+        return ruleCode + "|" + docType + "|" + String.valueOf(docId);
+    }
+
+    /** Kumpulan kunci temuan yang sudah diselesaikan milik tenant/company aktif. */
+    private java.util.Set<String> resolvedKeys(Long tenantId, Long companyId) {
+        List<?> rows = em.createNativeQuery(
+                "SELECT rule_code, doc_type, doc_id FROM fin.anomaly_resolution " +
+                "WHERE tenant_id = :tenantId AND company_id = :compId")
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId)
+            .getResultList();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (Object r : rows) {
+            Object[] a = (Object[]) r;
+            keys.add(a[0] + "|" + a[1] + "|" + String.valueOf(a[2]));
+        }
+        return keys;
+    }
+
+    /** Tandai temuan sebagai RESOLVED / FALSE_POSITIVE (idempoten via upsert). */
+    @Transactional
+    public void resolveFinding(Long tenantId, Long companyId, Long userId,
+                               String ruleCode, String docType, Long docId,
+                               String docNo, String status, String note) {
+        if (!"RESOLVED".equals(status) && !"FALSE_POSITIVE".equals(status))
+            throw new IllegalArgumentException("Status resolusi tidak valid: " + status);
+        em.createNativeQuery(
+                "INSERT INTO fin.anomaly_resolution " +
+                "(tenant_id, company_id, rule_code, doc_type, doc_id, doc_no, status, resolution_note, resolved_by, resolved_at) " +
+                "VALUES (:tenantId, :compId, :ruleCode, :docType, :docId, :docNo, :status, :note, :userId, now()) " +
+                "ON CONFLICT (tenant_id, company_id, rule_code, doc_type, doc_id) DO UPDATE SET " +
+                "doc_no = EXCLUDED.doc_no, status = EXCLUDED.status, " +
+                "resolution_note = EXCLUDED.resolution_note, resolved_by = EXCLUDED.resolved_by, " +
+                "resolved_at = now()")
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId)
+            .setParameter("ruleCode", ruleCode).setParameter("docType", docType)
+            .setParameter("docId", docId).setParameter("docNo", docNo)
+            .setParameter("status", status).setParameter("note", note)
+            .setParameter("userId", userId)
+            .executeUpdate();
+    }
+
+    /** Riwayat resolusi milik tenant/company aktif (untuk panel Resolved). */
+    @Transactional(readOnly = true)
+    public List<Object[]> listResolved(Long tenantId, Long companyId) {
+        return em.createNativeQuery(
+                "SELECT r.rule_code, r.doc_type, r.doc_id, r.doc_no, r.status, " +
+                "       r.resolution_note, r.resolved_at::text " +
+                "FROM fin.anomaly_resolution r " +
+                "WHERE r.tenant_id = :tenantId AND r.company_id = :compId " +
+                "ORDER BY r.resolved_at DESC")
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId)
+            .getResultList();
+    }
+
+    public record GuideResult(String guide, String source) {}
+
+    /**
+     * Panduan perbaikan temuan: pakai LLM bila API key dikonfigurasi
+     * (app.ai.api-key di application.yml, endpoint OpenAI-compatible),
+     * jika tidak / gagal -> fallback rule-based SAP/PSAK.
+     */
+    public GuideResult buildGuide(String ruleCode, String docType, String docNo, String message) {
+        String prompt =
+            "Anda adalah konsultan audit SAP/ERP. Temuan anomali berikut terdeteksi di sistem ERP: " +
+            "\nRule: " + ruleCode + "\nTipe dokumen: " + docType +
+            "\nNo. dokumen: " + docNo + "\nDetail: " + message +
+            "\nBerikan panduan perbaikan langkah demi langkah (maks 8 langkah, bahasa Indonesia, " +
+            "rujukan praktik SAP Audit Management / PSAK bila relevan).";
+
+        String ai = tryLlmGuide(prompt);
+        if (ai != null) return new GuideResult(ai, "AI");
+        return new GuideResult(ruleBasedGuide(ruleCode, message), "RULE_BASED");
+    }
+
+    /** Panggil LLM bila app.ai.api-key tersedia; null bila tidak/gagal. */
+    private String tryLlmGuide(String prompt) {
+        if (apiKey == null || apiKey.isBlank()) return null;
+        try {
+            var headers = new org.springframework.http.HttpHeaders();
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey);
+            String body = "{\"model\":\"" + aiModel + "\",\"messages\":[" +
+                "{\"role\":\"system\",\"content\":\"Anda auditor internal SAP yang ringkas dan praktis.\"}," +
+                "{\"role\":\"user\",\"content\":\"" + prompt.replace("\\", "\\\\").replace("\"", "\\\\\"").replace("\\n", "\\\\n") + "\"}]}";
+            var resp = restTemplate.postForEntity(aiBaseUrl + "/chat/completions",
+                new org.springframework.http.HttpEntity<>(body, headers), String.class);
+            com.fasterxml.jackson.databind.JsonNode node =
+                new com.fasterxml.jackson.databind.ObjectMapper().readTree(resp.getBody());
+            String text = node.path("choices").path(0).path("message").path("content").asText("");
+            return text.isBlank() ? null : text.trim();
+        } catch (Exception e) {
+            return null; // fallback rule-based
+        }
+    }
+
+    /** Panduan statis per aturan (SAP/PSAK) — tetap jalan tanpa LLM. */
+    private static String ruleBasedGuide(String ruleCode, String message) {
+        return switch (ruleCode == null ? "" : ruleCode) {
+            case "AP_POSTED_NO_JOURNAL", "AR_POSTED_NO_JOURNAL" ->
+                "Dokumen POSTED tanpa jurnal melanggar prinsip audit trail SAP (dokumen = jurnal).\n" +
+                "1. Buka dokumen terkait via tombol Buka dan catat nilai/statusnya.\n" +
+                "2. Cek fin.journal_hdr: apakah jurnal ada tapi tidak ter-posting, atau sama sekali tidak dibuat.\n" +
+                "3. Jika jurnal DRAFT: posting manual melalui Batch Posting (finance/batch-posting).\n" +
+                "4. Jika jurnal tidak ada: buat jurnal penyesuaian manual sesuai mapping akun (Account Determination) yang benar.\n" +
+                "5. Jika dokumen salah posting: lakukan unpost/reversal (jangan edit dokumen POSTED — immutability).\n" +
+                "6. Setelah jurnal seimbang ter-posting, tandai temuan ini RESOLVED.";
+            case "DOC_POSTED_NO_JOURNAL" ->
+                "GRN/AP Invoice POSTED wajib menghasilkan jurnal otomatis (OBYC) ke buku besar.\n" +
+                "1. Buka dokumen dan verifikasi status serta nilai.\n" +
+                "2. Cek apakah mapping Account Determination (OBYC) untuk event ini sudah ada — kalau belum, generate/isi di menu Account Determination.\n" +
+                "3. Posting ulang/confirm ulang dokumen bila sistem mendukung re-post, atau buat jurnal manual sesuai event (GRN: Dr Persediaan / Cr GR-IR; AP Invoice: Dr GR-IR + PPN Masukan / Cr Hutang).\n" +
+                "4. Pastikan periode akuntansi dokumen terbuka (Fiscal Period Control).\n" +
+                "5. Tandai RESOLVED setelah jurnal POSTED terverifikasi di General Journal.";
+            case "DUPLICATE_VENDOR_INVOICE" ->
+                "Potensi double posting hutang — kontrol SAP: invoice doublé dicegah via cek no. faktur supplier unik.\n" +
+                "1. Bandingkan kedua dokumen: no. faktur supplier, tanggal, nilai, dan lampiran fisik.\n" +
+                "2. Jika benar duplikat: void/batalkan salah satu invoice DRAFT, atau buat reversal bila sudah POSTED.\n" +
+                "3. Jika bukan duplikat (mis. cicilan), beri catatan penjelasan lalu tandai FALSE_POSITIVE.\n" +
+                "4. Pertimbangkan kontrol preventif: validasi keunikan supplier_invoice_no saat input.";
+            case "STOCK_BALANCE_ANOMALY" ->
+                "Saldo stok negatif / nilai yatim menandakan urutan transaksi atau kalkulasi biaya bermasalah (PSAK 14 — Persediaan).\n" +
+                "1. Telusuri riwayat mutasi item di Inventory > Transactions untuk melihat transaksi penyebab.\n" +
+                "2. Qty negatif: posting GRN/retur yang terlewat, atau penjualan/issue sebelum penerimaan — perbaiki urutan dokumen.\n" +
+                "3. Qty 0 tapi nilai sisa: jalankan Recalculate Cost (inventory/recalculate) agar average cost dikalkulasi ulang.\n" +
+                "4. Bila diperlukan penyesuaian, gunakan Stock Adjustment dengan jurnal INV_ADJ (Dr/Cr Persediaan vs Gain/Loss).\n" +
+                "5. Tandai RESOLVED setelah saldo kembali konsisten.";
+            case "PI_HEADER_DETAIL_MISMATCH", "SI_HEADER_DETAIL_MISMATCH", "PO_LINE_MISMATCH" ->
+                "Total header ≠ jumlah detail melanggar integritas dokumen SAP.\n" +
+                "1. Buka dokumen dan bandingkan header vs detail baris per baris.\n" +
+                "2. Dokumen masih DRAFT: koreksi langsung barisnya lalu simpan ulang.\n" +
+                "3. Dokumen POSTED: tidak boleh di-UPDATE — buat dokumen pembalik (reversal/return) lalu dokumen baru yang benar.\n" +
+                "4. Verifikasi ulang pemeriksaan ini setelah koreksi, lalu tandai RESOLVED.";
+            case "GRN_NO_PO_DETAIL", "DO_SO_STATUS_MISMATCH" ->
+                "Integritas rantai dokumen (PO→GRN→Invoice, SO→DO) wajib sesuai SAP three-way match.\n" +
+                "1. Buka dokumen dan periksa referensi dokumen sumbernya.\n" +
+                "2. Pastikan dokumen sumber berstatus valid (bukan VOID/CANCELLED) dan qty tersedia.\n" +
+                "3. Koreksi referensi pada dokumen DRAFT; untuk POSTED gunakan mekanisme void/reversal resmi.\n" +
+                "4. Tandai RESOLVED atau FALSE_POSITIVE sesuai hasil verifikasi.";
+            case "JOURNAL_UNBALANCED" ->
+                "Jurnal posting tidak seimbang melanggar prinsip double-entry (Dr = Cr).\n" +
+                "1. Buka jurnal di General Journal dan catat selisihnya.\n" +
+                "2. Cek baris jurnal: debit vs kredit, kurs, dan pembulatan.\n" +
+                "3. Koreksi via jurnal penyesuaian (bukan edit jurnal POSTED — immutability).\n" +
+                "4. Tandai RESOLVED setelah jurnal koreksi ter-posting seimbang.";
+            default ->
+                "Panduan umum tindak lanjut temuan audit:\n" +
+                "1. Buka dokumen terkait via tombol Buka dan verifikasi status serta nilainya.\n" +
+                "2. Rujuk praktik SAP: dokumen POSTED tidak boleh diubah — gunakan reversal/return.\n" +
+                "3. Buat jurnal koreksi bila terdapat selisih pembukuan, sesuai Account Determination (OBYC).\n" +
+                "4. Setelah terverifikasi konsisten, tandai temuan ini RESOLVED (atau FALSE_POSITIVE bila temuan keliru).\n\n" +
+                "Detail temuan: " + (message == null ? "-" : message);
+        };
     }
 
     private Section apPostedWithoutJournal(Long tenantId, Long companyId) {
