@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <h3 style="margin-top:0; margin-bottom:6px;">Alur Proses & Roadmap ERP</h3>
+                <p style="margin:0 0 20px 0; color:#475569; font-size:13px;">
+                    Peta proses bisnis standar SAP yang diterapkan di AnalisaKoe ERP. Klik setiap langkah untuk membuka menu terkait.
+                    Prinsip utama: <strong>dokumen POSTED tidak boleh di-DELETE</strong> — perubahan hanya melalui Reversal/Return, dan
+                    periode akuntansi hanya bisa ditutup bila tidak ada temuan anomali CRITICAL.
+                </p>
+
+                <style>
+                    .flow { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; margin-bottom:6px; }
+                    .flow-step {
+                        flex:1 1 130px; min-width:125px; position:relative;
+                        background:#fff; border:1px solid #cbd5e1; border-radius:8px;
+                        padding:10px 8px; text-align:center; text-decoration:none;
+                        box-shadow:0 1px 3px rgba(0,0,0,.06);
+                        transition:transform .08s, box-shadow .08s;
+                    }
+                    .flow-step:hover { transform:translateY(-2px); box-shadow:0 4px 10px rgba(0,0,0,.12); border-color:#2563eb; }
+                    .flow-step .n {
+                        display:inline-block; width:22px; height:22px; line-height:22px; border-radius:50%;
+                        background:#1e293b; color:#fff; font-size:12px; font-weight:bold; margin-bottom:6px;
+                    }
+                    .flow-step .t { font-weight:bold; font-size:13px; color:#1e293b; display:block; }
+                    .flow-step .d { font-size:11px; color:#64748b; display:block; margin-top:2px; }
+                    .flow-arrow { align-self:center; color:#94a3b8; font-size:18px; padding:0 2px; }
+                    .flow-card { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:22px; }
+                    .flow-card h4 { margin:0 0 4px 0; color:#1e293b; font-size:16px; }
+                    .flow-card .sub { color:#64748b; font-size:12px; margin-bottom:12px; display:block; }
+                    .badge-cyc { display:inline-block; padding:2px 10px; border-radius:10px; font-size:11px; font-weight:bold; }
+                </style>
+
+                <!-- ============ PROCURE TO PAY ============ -->
+                <div class="flow-card">
+                    <span class="badge-cyc" style="background:#dbeafe;color:#1e40af;">P2P</span>
+                    <h4>Procure-to-Pay (Pembelian)</h4>
+                    <span class="sub">Siklus permintaan barang sampai pembayaran ke supplier. Jalur otomatis: GRN & AP Invoice posting jurnal OBYC; pembayaran memakai Account Determination.</span>
+                    <div class="flow">
+                        <a class="flow-step" href="/api/ui/purchasing/requests"><span class="n">1</span><span class="t">Purchase Request</span><span class="d">Permintaan barang</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/rfq"><span class="n">2</span><span class="t">RFQ</span><span class="d">Minta penawaran supplier</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/rfq/approval-matrix"><span class="n">3</span><span class="t">Approval</span><span class="d">Matrix persetujuan</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/po"><span class="n">4</span><span class="t">Purchase Order</span><span class="d">Konversi dari RFQ</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/grn"><span class="n">5</span><span class="t">GRN</span><span class="d">Penerimaan barang (jurnal stok)</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/invoices"><span class="n">6</span><span class="t">AP Invoice</span><span class="d">Three-way match</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/finance/ap-payments"><span class="n">7</span><span class="t">AP Payment</span><span class="d">Pembayaran hutang</span></a>
+                    </div>
+                </div>
+
+                <!-- ============ ORDER TO CASH & CORETAX ============ -->
+                <div class="flow-card">
+                    <span class="badge-cyc" style="background:#dcfce7;color:#14532d;">O2C</span>
+                    <h4>Order-to-Cash & Coretax (Penjualan)</h4>
+                    <span class="sub">Siklus pesanan sampai penerimaan kas, plus pelaporan e-Faktur Coretax/PJAP. Jalur otomatis: DO posting COGS, Invoice posting AR & PPN Keluaran.</span>
+                    <div class="flow">
+                        <a class="flow-step" href="/api/ui/sales/quotations"><span class="n">1</span><span class="t">Quotation</span><span class="d">Penawaran ke customer</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/sales/orders"><span class="n">2</span><span class="t">Sales Order</span><span class="d">Pesanan terkonfirmasi</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/sales/delivery"><span class="n">3</span><span class="t">Delivery Order</span><span class="d">Pengiriman (jurnal COGS)</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/sales/invoices"><span class="n">4</span><span class="t">Sales Invoice</span><span class="d">Faktur (AR + PPN)</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/tax/coretax"><span class="n">5</span><span class="t">Coretax e-Faktur</span><span class="d">Kirim XML ke PJAP</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/finance/receipts"><span class="n">6</span><span class="t">AR Receipt</span><span class="d">Penerimaan piutang</span></a>
+                    </div>
+                </div>
+
+                <!-- ============ INVENTORY & COSTING ============ -->
+                <div class="flow-card">
+                    <span class="badge-cyc" style="background:#fef3c7;color:#92400e;">INV</span>
+                    <h4>Inventory & Costing</h4>
+                    <span class="sub">Kartu stok memakai average cost. Saldo minus mustahil terjadi (constraint database). Koreksi biaya hanya via Recalculate atau Stock Adjustment berjurnal.</span>
+                    <div class="flow">
+                        <a class="flow-step" href="/api/ui/inventory/stock-balance"><span class="n">1</span><span class="t">Stock Balance</span><span class="d">Saldo per item/warehouse</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/inventory/transactions"><span class="n">2</span><span class="t">Transactions</span><span class="d">Kartu mutasi stok</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/inventory/recalculate"><span class="n">3</span><span class="t">Recalculate Cost</span><span class="d">Kalkulasi ulang avg cost</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/inventory/opname"><span class="n">4</span><span class="t">Stock Opname</span><span class="d">Penyesuaian fisik berjurnal</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/inventory/reports/movement"><span class="n">5</span><span class="t">Reports</span><span class="d">Laporan pergerakan stok</span></a>
+                    </div>
+                </div>
+
+                <!-- ============ SETUP PERUSAHAAN BARU ============ -->
+                <div class="flow-card">
+                    <span class="badge-cyc" style="background:#f3e8ff;color:#6b21a8;">SETUP</span>
+                    <h4>Roadmap Setup Perusahaan Baru</h4>
+                    <span class="sub">Urutan persiapan agar perusahaan langsung patuh SAP: master data → struktur akun → mapping OBYC → periode → mulai transaksi.</span>
+                    <div class="flow">
+                        <a class="flow-step" href="/api/ui/master/companies"><span class="n">1</span><span class="t">Company</span><span class="d">Registrasi perusahaan</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/coa"><span class="n">2</span><span class="t">Chart of Accounts</span><span class="d">Struktur akun (non-header untuk posting)</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/finance/account-determination"><span class="n">3</span><span class="t">Account Determination</span><span class="d">Generate mapping OBYC default</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/master/suppliers"><span class="n">4</span><span class="t">Master Data</span><span class="d">Supplier, customer, item</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/finance/fiscal-periods"><span class="n">5</span><span class="t">Fiscal Period</span><span class="d">Generate & kontrol periode</span></a>
+                        <span class="flow-arrow">➜</span>
+                        <a class="flow-step" href="/api/ui/purchasing/rfq/approval-matrix"><span class="n">6</span><span class="t">Approval Matrix</span><span class="d">Batas persetujuan dokumen</span></a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

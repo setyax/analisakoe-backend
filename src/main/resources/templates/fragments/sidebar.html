@@ -178,6 +178,19 @@
                 <li><a th:href="@{/ui/users}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-user-shield" style="width:20px;"></i> User Management</a></li>
             </ul>
         </li>
+
+        <!-- HELP & PANDUAN (akses semua user login) -->
+        <li class="erp-tree__folder">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-help')" aria-expanded="false" aria-controls="menu-help">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">HELP & PANDUAN</span>
+                <span class="erp-tree__toggle" id="icon-menu-help" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-help" class="erp-tree__children" hidden>
+                <li><a th:href="@{/ui/help/process-flow}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-route" style="width:20px;"></i> Alur Proses & Roadmap</a></li>
+                <li><a th:href="@{/ui/help/anomaly-guide}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-book-open" style="width:20px;"></i> Panduan Anomali</a></li>
+            </ul>
+        </li>
 		
     </ul>
     <p id="erpMenuEmpty" class="erp-search-empty" hidden>Tidak ada menu yang cocok.</p>
@@ -207,7 +220,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm', 'menu-security'];
+            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm', 'menu-security', 'menu-help'];
             var currentPath = window.location.pathname;
 
             menus.forEach(function(menuId) {

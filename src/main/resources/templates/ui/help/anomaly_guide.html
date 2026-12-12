@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <h3 style="margin:0;">Panduan Penanganan & Pencegahan Anomali</h3>
+                    <a th:href="@{/ui/finance/anomalies}" class="erp-btn" style="background:#dc2626; color:white; text-decoration:none; padding:8px 16px; border-radius:4px; font-weight:bold;">🔎 Buka Dashboard Anomali</a>
+                </div>
+                <p style="margin:0 0 18px 0; color:#475569; font-size:13px;">
+                    Referensi semua kode pemeriksaan anomali otomatis (halaman <em>Anomali Data</em>), aturan koreksi resmi, dan cara pencegahannya.
+                </p>
+
+                <style>
+                    .anm-table { width:100%; border-collapse:collapse; font-size:13px; }
+                    .anm-table th { background:#1e293b; color:#fff; padding:9px 10px; text-align:left; font-size:12px; }
+                    .anm-table td { padding:9px 10px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+                    .anm-table code { background:#f1f5f9; border:1px solid #e2e8f0; border-radius:4px; padding:1px 6px; font-size:11.5px; white-space:nowrap; }
+                    .sev { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11px; font-weight:bold; white-space:nowrap; }
+                    .sev-CRITICAL { background:#fee2e2; color:#991b1b; }
+                    .sev-HIGH { background:#fef3c7; color:#92400e; }
+                    .sev-MEDIUM { background:#e0f2fe; color:#075985; }
+                    .rule-card { background:#fff7ed; border:1px solid #fdba74; border-radius:10px; padding:16px 18px; margin-bottom:20px; }
+                    .rule-card h4 { margin:0 0 8px 0; color:#9a3412; }
+                    .rule-card li { margin-bottom:6px; }
+                </style>
+
+                <!-- ===== ATURAN DASAR ===== -->
+                <div class="rule-card">
+                    <h4>⚖️ Aturan Integritas Dokumen (Immutability SAP)</h4>
+                    <ul style="margin:0; padding-left:20px; font-size:13px; color:#7c2d12;">
+                        <li><strong>Dokumen POSTED tidak boleh di-DELETE maupun di-UPDATE.</strong> Perubahan hanya melalui mekanisme resmi:
+                            <strong>Reversal</strong> (jurnal pembalik), <strong>Return</strong> (retur barang), atau <strong>Void</strong> (pembatalan dengan jejak audit).</li>
+                        <li><strong>Jurnal POSTED wajib seimbang</strong> (SUM debit = SUM credit) dan memiliki baris detail — dijaga trigger database.</li>
+                        <li><strong>Stok tidak boleh minus</strong> — dijaga CHECK constraint database; koreksi fisik melalui Stock Opname/Adjustment berjurnal.</li>
+                        <li><strong>Periode akuntansi CLOSED</strong> menolak semua posting; penutupan periode ditolak selama masih ada temuan anomali CRITICAL.</li>
+                        <li>Setiap posting keuangan tunduk pada <strong>Fiscal Period Control</strong> dan <strong>Account Determination (OBYC)</strong>.</li>
+                    </ul>
+                </div>
+
+                <!-- ===== TABEL REFERENSI KODE ANOMALI ===== -->
+                <div style="border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; margin-bottom:20px;">
+                    <div style="padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+                        <strong style="color:#1e293b;">Kode Pemeriksaan Anomali (Anomaly Detection)</strong>
+                        <div style="font-size:12px; color:#64748b;">Termonotor otomatis di halaman Anomali Data; gunakan tombol "Panduan AI" di sana untuk langkah spesifik.</div>
+                    </div>
+                    <table class="anm-table">
+                        <thead><tr>
+                            <th style="width:200px;">KODE</th><th style="width:76px;">SEVERITY</th>
+                            <th>ARTI & DAMPAK</th><th style="width:38%;">LANGKAH KOREKSI RESMI</th>
+                        </tr></thead>
+                        <tbody>
+                            <tr>
+                                <td><code>AP_POSTED_NO_POSTING</code></td>
+                                <td><span class="sev sev-CRITICAL">CRITICAL</span></td>
+                                <td>AP Payment POSTED tetapi tidak ada jurnal pembayaran maupun transaksi kas/bank — hutang tidak turun dan kas tidak bergerak di buku besar.</td>
+                                <td>Posting jurnal AP_PAY (Dr Hutang / Cr Bank) via Batch Posting, atau buat transaksi kas/bank yang hilang.</td>
+                            </tr>
+                            <tr>
+                                <td><code>AR_POSTED_NO_POSTING</code></td>
+                                <td><span class="sev sev-CRITICAL">CRITICAL</span></td>
+                                <td>AR Receipt POSTED tanpa jurnal penerimaan/kas — piutang tidak turun.</td>
+                                <td>Posting jurnal AR_COLLECT (Dr Bank / Cr Piutang) atau lengkapi transaksi kas.</td>
+                            </tr>
+                            <tr>
+                                <td><code>JOURNAL_UNBALANCED</code></td>
+                                <td><span class="sev sev-CRITICAL">CRITICAL</span></td>
+                                <td>Jurnal POSTED tidak seimbang (Dr ≠ Cr) atau tanpa baris detail — melanggar double-entry.</td>
+                                <td>Buat jurnal koreksi (jangan edit jurnal POSTED). Trigger database kini mencegah kasus baru.</td>
+                            </tr>
+                            <tr>
+                                <td><code>DOC_POSTED_NO_JOURNAL</code></td>
+                                <td><span class="sev sev-CRITICAL">CRITICAL</span></td>
+                                <td>GRN CONFIRMED/POSTED atau AP Invoice POSTED tanpa jurnal OBYC (stok/GR-IR/hutang tidak tercatat).</td>
+                                <td>Pastikan mapping Account Determination ada → re-post dokumen, atau buat jurnal manual sesuai event (GRN: Dr Persediaan / Cr GR-IR; AP: Dr GR-IR + PPN Masukan / Cr Hutang).</td>
+                            </tr>
+                            <tr>
+                                <td><code>PO_LINE_AMOUNT_MISMATCH</code></td>
+                                <td><span class="sev sev-HIGH">HIGH</span></td>
+                                <td>Baris PO tidak konsisten (line_total ≠ dpp/tax) — risiko selisih three-way match.</td>
+                                <td>Koreksi baris pada PO DRAFT; jika sudah POSTED, gunakan mekanisme pembatalan resmi lalu buat PO baru.</td>
+                            </tr>
+                            <tr>
+                                <td><code>SI_HEADER_DETAIL_MISMATCH</code></td>
+                                <td><span class="sev sev-HIGH">HIGH</span></td>
+                                <td>Total header Sales Invoice ≠ jumlah detail — pendapatan/AR salah.</td>
+                                <td>Koreksi DRAFT langsung; POSTED → reversal invoice lalu terbitkan ulang.</td>
+                            </tr>
+                            <tr>
+                                <td><code>PI_HEADER_DETAIL_MISMATCH</code></td>
+                                <td><span class="sev sev-HIGH">HIGH</span></td>
+                                <td>Total header Purchase Invoice ≠ jumlah detail — hutang salah.</td>
+                                <td>Koreksi DRAFT langsung; POSTED → reversal invoice lalu terbitkan ulang.</td>
+                            </tr>
+                            <tr>
+                                <td><code>DUPLICATE_VENDOR_INVOICE</code></td>
+                                <td><span class="sev sev-HIGH">HIGH</span></td>
+                                <td>Dua tagihan aktif dari supplier sama dengan total identik dalam ≤ 7 hari — potensi double posting hutang.</td>
+                                <td>Verifikasi dokumen fisik → void/reversal salah satu, atau tandai FALSE_POSITIVE bila memang cicilan.</td>
+                            </tr>
+                            <tr>
+                                <td><code>STOCK_BALANCE_ANOMALY</code></td>
+                                <td><span class="sev sev-HIGH">HIGH</span></td>
+                                <td>Saldo stok qty negatif, atau qty 0 tetapi nilai sisa ≠ 0 (PSAK 14).</td>
+                                <td>Telusuri kartu mutasi → perbaiki urutan dokumen → <strong>Recalculate Cost</strong> / <strong>Stock Adjustment</strong> berjurnal.</td>
+                            </tr>
+                            <tr>
+                                <td><code>GRN_NO_PO_DETAIL</code></td>
+                                <td><span class="sev sev-MEDIUM">MEDIUM</span></td>
+                                <td>Baris GRN tanpa referensi baris PO — rantai PO→GRN putus, validasi qty outstanding tidak bisa jalan.</td>
+                                <td>Koreksi referensi pada GRN DRAFT; GRN POSTED → void + buat ulang dari PO.</td>
+                            </tr>
+                            <tr>
+                                <td><code>DO_SO_STATUS_MISMATCH</code></td>
+                                <td><span class="sev sev-MEDIUM">MEDIUM</span></td>
+                                <td>DO aktif untuk Sales Order yang belum READY_TO_SHIP — pengiriman mendahului konfirmasi.</td>
+                                <td>Konfirmasi SO terlebih dahulu, atau void DO dan buat ulang setelah SO siap.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- ===== ALUR KOREKSI RESMI ===== -->
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px;">
+                    <div class="rule-card" style="background:#eff6ff; border-color:#93c5fd;">
+                        <h4 style="color:#1e40af;">↩️ Reversal (Pembalikan)</h4>
+                        <ul style="padding-left:18px; margin:0; font-size:13px; color:#1e3a5f;">
+                            <li>Digunakan untuk jurnal/dokumen keuangan POSTED yang salah.</li>
+                            <li>Sistem membuat jurnal pembalik otomatis (Dr ↔ Cr) dengan refType REVERSE.</li>
+                            <li>Jejak audit utuh: dokumen asli tidak pernah diubah/dihapus.</li>
+                            <li>Contoh: unpost invoice, void DO/invoice, reversal note.</li>
+                        </ul>
+                    </div>
+                    <div class="rule-card" style="background:#f0fdf4; border-color:#86efac;">
+                        <h4 style="color:#14532d;">🔁 Repost (Posting Ulang)</h4>
+                        <ul style="padding-left:18px; margin:0; font-size:13px; color:#14532d;">
+                            <li>Untuk dokumen yang POSTED tanpa jurnal (temuan DOC_POSTED_NO_JOURNAL).</li>
+                            <li>Pastikan periode akuntansi dokumen masih OPEN.</li>
+                            <li>Pastikan mapping OBYC (Account Determination) tersedia.</li>
+                            <li>Posting ulang dokumen, atau gunakan Batch Posting untuk jurnal DRAFT yang tertinggal.</li>
+                        </ul>
+                    </div>
+                    <div class="rule-card" style="background:#fefce8; border-color:#fde047;">
+                        <h4 style="color:#854d0e;">📦 Stock Opname / Adjustment</h4>
+                        <ul style="padding-left:18px; margin:0; font-size:13px; color:#713f12;">
+                            <li>Satu-satunya cara resmi mengoreksi saldo stok fisik.</li>
+                            <li>Stock Opname membandingkan fisik vs sistem → selisih di-posting sebagai penyesuaian.</li>
+                            <li>Penyesuaian otomatis berjurnal (INV_ADJ: Dr/Cr Persediaan vs Gain/Loss).</li>
+                            <li>Untuk selisih nilai murni (qty benar, nilai salah): jalankan Recalculate Cost dulu.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <p style="margin:14px 0 0 0; font-size:12px; color:#64748b;">
+                    💡 Setiap temuan di dashboard anomali memiliki tombol <strong>✨ Panduan AI</strong> (penjelasan langkah perbaikan) dan
+                    <strong>✔ Tandai Selesai</strong> (RESOLVED / FALSE_POSITIVE) untuk dokumentasi tindak lanjut audit.
+                </p>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
