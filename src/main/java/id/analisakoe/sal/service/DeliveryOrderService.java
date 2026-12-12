@@ -144,6 +144,10 @@ public class DeliveryOrderService {
                     .setParameter("qty", qty)
                     .executeUpdate();
             if (inserted == 0) throw new IllegalStateException("Gagal menyimpan detail untuk Item ID " + itemId + ".");
+
+            // SAP ATP: DO DRAFT me-reserve stok (validasi atomik qty - reserved >= qty DO)
+            BigDecimal qtyBaseRes = stockValuationService.convertLineToBase(itemId, uomId, qty, BigDecimal.ZERO)[0];
+            reserveStock(tenantId, itemId, warehouseId, qtyBaseRes, docNo);
         }
         return docNo;
     }
@@ -330,6 +334,8 @@ public class DeliveryOrderService {
 
             stockValuationService.stockOutForTenant(tenantId, itemId, warehouseId, qtyBase, docDate,
                     "DO_GI", giId, giDocNo, "Goods Issue " + giDocNo + " dari DO " + docNo);
+            // Reservasi terpakai: stok benar-benar keluar (atomik, tidak boleh minus)
+            releaseReservedStock(tenantId, itemId, warehouseId, qtyBase);
             Long movementId = latestMovementId(tenantId, "DO_GI", giId, giDocNo, itemId);
             em.createNativeQuery(
                     "INSERT INTO inv.transaction_detail " +
@@ -469,6 +475,8 @@ public class DeliveryOrderService {
             stockValuationService.stockInForTenant(tenantId, itemId, warehouseId, qtyBase, unitCost, reversalDate,
                     "DO_GI_REVERSAL", reversalId, reversalDocNo,
                     "Reversal " + originalDocNo + " untuk DO " + doNo);
+            // Stok kembali & DO kembali terbuka -> reservasi kembali ditahan (ATP konsisten)
+            reserveStock(tenantId, itemId, warehouseId, qtyBase, doNo);
             Long reversalMovementId = latestMovementId(tenantId, "DO_GI_REVERSAL", reversalId, reversalDocNo, itemId);
 
             em.createNativeQuery(
@@ -574,6 +582,7 @@ public class DeliveryOrderService {
         if (!hasNoNetGoodsIssue(id)) throw new IllegalStateException("DO memiliki kuantitas GI posted. Lakukan reversal dahulu.");
         em.createNativeQuery("UPDATE sal.delivery_order_hdr SET status='CANCELLED' WHERE id=:id")
                 .setParameter("id", id).executeUpdate();
+        releaseDoReservation(id, getCompanyTenant(compId), ((Number) h[5]).longValue());
         Long soId = h[2] == null ? null : ((Number) h[2]).longValue();
         if (soId != null) updateSOStatus(soId);
         return String.valueOf(h[1]);
@@ -584,9 +593,67 @@ public class DeliveryOrderService {
         Object[] h = lockHeader(id, compId);
         if (!"DRAFT".equals(h[0])) throw new IllegalStateException("Hanya DO berstatus DRAFT yang bisa dihapus.");
         if (!hasNoNetGoodsIssue(id)) throw new IllegalStateException("DO dengan Goods Issue tidak dapat dihapus.");
+        releaseDoReservation(id, getCompanyTenant(compId), ((Number) h[5]).longValue());
         em.createNativeQuery("DELETE FROM sal.delivery_order_dtl WHERE header_id=:id").setParameter("id", id).executeUpdate();
         em.createNativeQuery("DELETE FROM sal.delivery_order_hdr WHERE id=:id AND company_id=:compId")
                 .setParameter("id", id).setParameter("compId", compId).executeUpdate();
+    }
+
+    // ============================================================
+    // SAP ATP: STOCK RESERVATION (reserved_qty pada inv.stock_balance)
+    // ============================================================
+
+    /**
+     * Reservasi stok (ATP) untuk DO: validasi atomik qty - reserved_qty >= qty
+     * dalam satu statement UPDATE — dua DO bersamaan tidak bisa sama-sama
+     * me-reserve stok yang sama. qty dalam satuan dasar (base uom).
+     */
+    private void reserveStock(Long tenantId, Long itemId, Long warehouseId,
+                              BigDecimal qtyBase, String docNo) {
+        lockStockBalance(tenantId, itemId, warehouseId); // pastikan baris ada + row lock
+        int updated = em.createNativeQuery(
+                "UPDATE inv.stock_balance SET reserved_qty = reserved_qty + :qty " +
+                "WHERE tenant_id = :tenantId AND item_id = :itemId AND warehouse_id = :whId " +
+                "AND qty - reserved_qty >= :qty")
+            .setParameter("qty", qtyBase).setParameter("tenantId", tenantId)
+            .setParameter("itemId", itemId).setParameter("whId", warehouseId)
+            .executeUpdate();
+        if (updated == 0) {
+            Object avail = em.createNativeQuery(
+                    "SELECT qty - reserved_qty FROM inv.stock_balance " +
+                    "WHERE tenant_id = :tenantId AND item_id = :itemId AND warehouse_id = :whId")
+                .setParameter("tenantId", tenantId).setParameter("itemId", itemId)
+                .setParameter("whId", warehouseId).getSingleResult();
+            throw new IllegalStateException("[ATP] Stok tersedia tidak cukup untuk Item ID " + itemId +
+                " (DO " + docNo + "). Available (on-hand - reserved): " + avail +
+                ", diminta: " + qtyBase);
+        }
+    }
+
+    /** Pelepasan reservasi secara atomik (CHECK constraint mencegah reserved negatif). */
+    private void releaseReservedStock(Long tenantId, Long itemId, Long warehouseId, BigDecimal qtyBase) {
+        em.createNativeQuery(
+                "UPDATE inv.stock_balance SET reserved_qty = GREATEST(reserved_qty - :qty, 0) " +
+                "WHERE tenant_id = :tenantId AND item_id = :itemId AND warehouse_id = :whId")
+            .setParameter("qty", qtyBase).setParameter("tenantId", tenantId)
+            .setParameter("itemId", itemId).setParameter("whId", warehouseId)
+            .executeUpdate();
+    }
+
+    /** Lepaskan seluruh reservasi milik satu DO (sisa yang belum ter-GI). */
+    private void releaseDoReservation(Long doId, Long tenantId, Long warehouseId) {
+        for (Object[] d : (List<Object[]>) em.createNativeQuery(
+                "SELECT item_id, COALESCE(qty_base, qty), COALESCE(gi_posted_qty, 0) " +
+                "FROM sal.delivery_order_dtl WHERE header_id = :id")
+            .setParameter("id", doId).getResultList()) {
+            Long itemId = ((Number) d[0]).longValue();
+            BigDecimal qtyBase = new BigDecimal(d[1].toString());
+            BigDecimal posted = new BigDecimal(d[2].toString());
+            BigDecimal remaining = qtyBase.subtract(posted);
+            if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+                releaseReservedStock(tenantId, itemId, warehouseId, remaining);
+            }
+        }
     }
 
     private Map<Long, BigDecimal> normalizeLines(List<Long> ids, List<BigDecimal> quantities) {

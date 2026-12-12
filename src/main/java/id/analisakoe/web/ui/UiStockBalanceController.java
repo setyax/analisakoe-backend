@@ -81,7 +81,8 @@ public class UiStockBalanceController {
 
         Query dataQuery = em.createNativeQuery(
             "SELECT i.id, w.id, i.code, i.name, w.code, w.name, sb.qty, sb.qty_base, u.code, " +
-            "sb.avg_cost, sb.total_value, sb.last_updated " + baseSql +
+            "sb.avg_cost, sb.total_value, sb.last_updated, sb.reserved_qty, " +
+            "(sb.qty - sb.reserved_qty) AS available_qty, sb.bin_location " + baseSql +
             "ORDER BY i.code, w.code LIMIT :limit OFFSET :offset"
         );
         params.forEach(dataQuery::setParameter);
@@ -104,6 +105,9 @@ public class UiStockBalanceController {
             m.put("avgCost", bd(r[9]));
             m.put("totalValue", bd(r[10]));
             m.put("lastUpdated", formatTs(r[11]));
+            m.put("reservedQty", bd(r[12]));
+            m.put("availableQty", bd(r[13]));
+            m.put("binLocation", r[14] == null ? "-" : r[14].toString());
             rows.add(m);
         }
 

@@ -94,9 +94,12 @@
                             <tr>
                                 <th>Item</th>
                                 <th>Gudang</th>
-                                <th class="num">Qty</th>
+                                <th class="num">On Hand (Qty)</th>
+                                <th class="num">Reserved</th>
+                                <th class="num">Available</th>
                                 <th class="num">Qty Base</th>
                                 <th>UoM Base</th>
+                                <th>Lokasi Rak</th>
                                 <th class="num">Avg Cost</th>
                                 <th class="num">Nilai</th>
                                 <th>Update Terakhir</th>
@@ -104,7 +107,7 @@
                         </thead>
                         <tbody>
                             <tr th:if="${#lists.isEmpty(rows)}">
-                                <td colspan="9" class="empty">Tidak ada data stok untuk filter ini.</td>
+                                <td colspan="12" class="empty">Tidak ada data stok untuk filter ini.</td>
                             </tr>
                             <tr th:each="r : ${rows}">
                                 <td>
@@ -117,9 +120,15 @@
                                 </td>
                                 <td class="num" th:classappend="${r.qty.signum() < 0} ? 'neg'"
                                     th:text="${@qtyDisplay.format(#numbers.formatDecimal(r.qty, 1, 'POINT', 2, 'COMMA'))}"></td>
+                                <td class="num" th:classappend="${r.reservedQty.signum() > 0} ? 'neg'"
+                                    th:text="${@qtyDisplay.format(#numbers.formatDecimal(r.reservedQty, 1, 'POINT', 2, 'COMMA'))}"></td>
+                                <td class="num" th:classappend="${r.availableQty.signum() < 0} ? 'neg'"
+                                    style="font-weight:bold;"
+                                    th:text="${@qtyDisplay.format(#numbers.formatDecimal(r.availableQty, 1, 'POINT', 2, 'COMMA'))}"></td>
                                 <td class="num" th:classappend="${r.qtyBase.signum() < 0} ? 'neg'"
                                     th:text="${@qtyDisplay.format(#numbers.formatDecimal(r.qtyBase, 1, 'POINT', 2, 'COMMA'))}"></td>
                                 <td th:text="${r.uom}"></td>
+                                <td th:text="${r.binLocation}"></td>
                                 <td class="num" th:text="${#numbers.formatDecimal(r.avgCost, 1, 'POINT', 2, 'COMMA')}"></td>
                                 <td class="num" th:text="${#numbers.formatDecimal(r.totalValue, 1, 'POINT', 2, 'COMMA')}"></td>
                                 <td th:text="${@dateFmt.format(r.lastUpdated)}"></td>
