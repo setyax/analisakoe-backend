@@ -12,6 +12,7 @@
                     <div>
                         <h3 style="margin:0 0 4px 0;">Supplier Master</h3>
                         <p style="margin:0; color:#64748b; font-size:13px;">Maintain supplier identity, tax and payment terms.</p>
+                        <span th:if="${companyBadge}" style="display:inline-block;margin-top:4px;background:#dcfce7;color:#14532d;padding:2px 10px;border-radius:10px;font-size:11px;font-weight:bold;">🏢 <span th:text="${companyBadge}"></span></span>
                     </div>
                     <a th:href="@{/ui/suppliers/new}" class="erp-btn erp-btn-primary" style="text-decoration:none;">+ Add Supplier</a>
                 </div>

@@ -10,6 +10,7 @@
             <div class="erp-container">
                 <div style="display:flex;justify-content:space-between;margin-bottom:15px;align-items:center;">
                     <h3 style="margin:0;">[F0101] Chart of Accounts</h3>
+                    <span th:if="${companyBadge}" style="display:inline-block;background:#dbeafe;color:#1e40af;padding:4px 12px;border-radius:10px;font-size:12px;font-weight:bold;">🏢 <span th:text="${companyBadge}"></span></span>
                     <a th:href="@{/ui/coa/new}" class="erp-btn erp-btn-primary" style="background:#3b82f6;color:white;text-decoration:none;">+ New Account</a>
                 </div>
 

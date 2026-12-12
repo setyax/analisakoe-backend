@@ -50,6 +50,7 @@ public class SessionInterceptor implements HandlerInterceptor {
         WRITE_PERMISSIONS.put("/ui/coa", "fin.coa.write");
         WRITE_PERMISSIONS.put("/ui/finance/account-determination", "fin.accdet.write");
         WRITE_PERMISSIONS.put("/ui/tax/coretax", "tax.coretax.submit");
+        WRITE_PERMISSIONS.put("/ui/admin/company-copy-wizard", "admin.company.write");
         WRITE_PERMISSIONS.put("/ui/exchange-rates", "md.xrate.write");
         WRITE_PERMISSIONS.put("/ui/users", "core.user.write");
         WRITE_PERMISSIONS.put("/ui/roles", "core.role.write");
