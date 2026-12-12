@@ -61,7 +61,7 @@ public class UiCoretaxController {
 
         // Invoice POSTED milik tenant/company aktif + status pengiriman terakhir dari sys.coretax_log
         model.addAttribute("items", em.createNativeQuery("""
-                SELECT i.id, i.doc_no, i.doc_date, c.name, i.total_amount, i.tax_amount,
+                SELECT i.id, i.doc_no, TO_CHAR(i.doc_date,'DD-MM-YYYY'), c.name, i.total_amount, i.tax_amount,
                        COALESCE(i.coretax_status,'PENDING'), i.nsfp, i.coretax_message,
                        lg.status, lg.created_at, lg.response_payload
                 FROM sal.sales_invoice_hdr i

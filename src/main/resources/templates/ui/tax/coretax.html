@@ -29,7 +29,7 @@
                     <tbody>
                         <tr th:each="it : ${items}" style="border-bottom:1px solid #eee;">
                             <td style="padding:7px 8px;font-family:monospace;font-weight:bold;" th:text="${it[1]}"></td>
-                            <td th:text="${#temporals.format(it[2], 'dd-MM-yyyy')}"></td>
+                            <td th:text="${it[2]}"></td>
                             <td th:text="${it[3]}"></td>
                             <td style="text-align:right;font-family:monospace;" th:text="${#numbers.formatDecimal(it[4],1,2,'POINT')}"></td>
                             <td style="text-align:right;font-family:monospace;" th:text="${#numbers.formatDecimal(it[5],1,2,'POINT')}"></td>
