@@ -87,6 +87,10 @@ public class GrnService {
                 throw new BusinessException("Qty terima harus lebih dari nol untuk item " + l.itemId());
             GrnDtl d = new GrnDtl();
             d.setItemId(l.itemId()); d.setUomId(l.uomId()); d.setQtyReceived(l.qtyReceived());
+            if (l.batchNo() != null && !l.batchNo().isBlank()) {
+                d.setBatchNo(l.batchNo().trim());
+                d.setExpiredDate(l.expiredDate());
+            }
             hdr.addDetail(d);
         }
 		
@@ -124,7 +128,8 @@ if (hdr.getPoId() != null) {
                 List<LineReq> current = new ArrayList<>();
                 for (var d : hdr.getDetails()) {
                     current.add(new LineReq(d.getItemId(), d.getUomId(),
-                        d.getQtyReceived() != null ? d.getQtyReceived() : BigDecimal.ZERO));
+                        d.getQtyReceived() != null ? d.getQtyReceived() : BigDecimal.ZERO,
+                        d.getBatchNo(), d.getExpiredDate()));
                 }
                 validateQtyAgainstPo(po, id, current);
             }
@@ -216,7 +221,7 @@ if (hdr.getPoId() != null) {
         for (var d : hdr.getDetails()) {
             BigDecimal q = newQty.getOrDefault(d.getId(), d.getQtyReceived());
             proposed.add(new LineReq(d.getItemId(), d.getUomId(),
-                q != null ? q : BigDecimal.ZERO));
+                q != null ? q : BigDecimal.ZERO, d.getBatchNo(), d.getExpiredDate()));
         }
 
         // Validasi terhadap PO
@@ -295,5 +300,6 @@ if (hdr.getPoId() != null) {
     public record LineQty(Long detailId, BigDecimal qty) {}
 
 	
-    public record LineReq(Long itemId, Long uomId, BigDecimal qtyReceived) {}
+    public record LineReq(Long itemId, Long uomId, BigDecimal qtyReceived,
+                          String batchNo, LocalDate expiredDate) {}
 }

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body style="background-color:#f8fafc;">
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:20px;">
+                    <div>
+                        <h3 style="margin:0; font-size:24px; color:#1e293b;">AP Aging Report (Umur Hutang)</h3>
+                        <p style="margin:6px 0 0 0; color:#64748b; font-size:14px;">Hutang usaha belum lunas berdasarkan tanggal jatuh tempo.</p>
+                    </div>
+                    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; text-align:right;">
+                        <div style="font-size:11px; letter-spacing:.5px; text-transform:uppercase; color:#64748b; font-weight:700;">Total Outstanding</div>
+                        <div style="font-size:20px; font-weight:700; color:#b91c1c;"
+                             th:text="${'Rp ' + #numbers.formatDecimal(totalOutstanding, 0, 'POINT', 2, 'COMMA')}">Rp 0</div>
+                    </div>
+                </div>
+
+                <div th:if="${error}" style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:12px 16px; border-radius:10px; margin-bottom:16px;" th:text="${error}"></div>
+
+                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden;">
+                    <table class="erp-table" style="width:100%; border-collapse:collapse; font-size:14px;">
+                        <thead>
+                        <tr style="background:#f8fafc; text-align:left;">
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px;">Supplier</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px;">No. Invoice</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px;">Tgl Invoice</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px;">Jatuh Tempo</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px; text-align:right;">Outstanding</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px; text-align:center;">Lewat (Hari)</th>
+                            <th style="padding:12px 16px; color:#64748b; font-size:12px; text-transform:uppercase; letter-spacing:.4px; text-align:center;">Kategori</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="row : ${agingData}" style="border-bottom:1px solid #f1f5f9;">
+                            <td style="padding:12px 16px; color:#1e293b;" th:text="${row.supplierName}">Supplier</td>
+                            <td style="padding:12px 16px; font-weight:600; color:#1e293b;" th:text="${row.docNo}">-</td>
+                            <td style="padding:12px 16px; color:#475569;"
+                                th:text="${row.invoiceDate != null ? #temporals.format(row.invoiceDate, 'dd-MM-yyyy') : '-'}">-</td>
+                            <td style="padding:12px 16px; color:#475569;"
+                                th:text="${row.dueDate != null ? #temporals.format(row.dueDate, 'dd-MM-yyyy') : '-'}">-</td>
+                            <td style="padding:12px 16px; text-align:right; font-weight:700; color:#b91c1c;"
+                                th:text="${'Rp ' + #numbers.formatDecimal(row.outstanding, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                            <td style="padding:12px 16px; text-align:center;"
+                                th:text="${row.overdueDays > 0 ? row.overdueDays : 0}">0</td>
+                            <td style="padding:12px 16px; text-align:center;">
+                                <span style="padding:4px 10px; border-radius:12px; font-size:12px; font-weight:600; background:#f1f5f9; color:#334155;"
+                                      th:text="${row.category}">Kategori</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(agingData)}">
+                            <td colspan="7" style="padding:30px; text-align:center; color:#64748b;">
+                                Tidak ada hutang usaha yang belum lunas.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

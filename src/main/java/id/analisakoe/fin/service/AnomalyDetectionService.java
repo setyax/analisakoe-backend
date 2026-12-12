@@ -411,7 +411,7 @@ public class AnomalyDetectionService {
      * CRITICAL: dokumen GRN (CONFIRMED/POSTED) dan AP Invoice (POSTED)
      * yang belum memiliki jurnal terkait di fin.journal_hdr.
      * GRN -> jurnal MM GRN dengan ref_type/ref_id atau remarks mengandung doc_no.
-     * AP Invoice -> jurnal MM AP_INVOICE dengan ref_type/ref_id atau remarks.
+     * AP Invoice -> jurnal PURCHASE / AP_INVOICE dengan ref_type/ref_id atau remarks.
      */
     private Section grnAndApInvoiceWithoutJournal(Long tenantId, Long companyId) {
         List<Finding> findings = new ArrayList<>();
@@ -443,14 +443,14 @@ public class AnomalyDetectionService {
             "SELECT h.id, h.doc_no, h.invoice_date::text, h.total_amount::text, " +
             "       (SELECT count(*) FROM fin.journal_hdr j " +
             "         WHERE j.tenant_id=h.tenant_id AND j.company_id=h.company_id " +
-            "           AND j.journal_type='AP_INVOICE' AND j.status='POSTED' " +
-            "           AND ((j.ref_type='AP_INVOICE' AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) as jcount " +
+            "           AND j.journal_type IN ('PURCHASE','AP_INVOICE') AND j.status='POSTED' " +
+            "           AND ((j.ref_type IN ('PURCHASE_INVOICE','AP_INVOICE') AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) as jcount " +
             "FROM pur.purchase_invoice_hdr h " +
             "WHERE h.tenant_id=:tenantId AND h.company_id=:compId AND h.status='POSTED' " +
             "  AND (SELECT count(*) FROM fin.journal_hdr j " +
             "        WHERE j.tenant_id=h.tenant_id AND j.company_id=h.company_id " +
-            "          AND j.journal_type='AP_INVOICE' AND j.status='POSTED' " +
-            "          AND ((j.ref_type='AP_INVOICE' AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) = 0 " +
+            "          AND j.journal_type IN ('PURCHASE','AP_INVOICE') AND j.status='POSTED' " +
+            "          AND ((j.ref_type IN ('PURCHASE_INVOICE','AP_INVOICE') AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) = 0 " +
             "ORDER BY h.id DESC";
         rows = em.createNativeQuery(apSql)
             .setParameter("tenantId", tenantId).setParameter("compId", companyId).getResultList();

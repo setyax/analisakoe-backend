@@ -107,13 +107,47 @@
             <ul id="menu-inventory" class="erp-tree__children" hidden>
             <li><a th:href="@{/ui/inventory/stock-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-boxes" style="width:20px;"></i> Stock Balance</a></li>
 			<li><a th:href="@{/ui/inventory/adjustment}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-sliders-h" style="width:20px;"></i> Stock Adjustment</a></li>
-            <li><a th:href="@{/ui/inventory/cogs}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-cubes" style="width:20px;"></i> COGS Report</a></li>
             <li><a th:href="@{/ui/inventory/recalculate}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-cubes" style="width:20px;"></i> Recalculate Inventory</a></li> 
             <li><a th:href="@{/ui/inventory/transfers}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-people-carry" style="width:20px;"></i> Stock Transfers</a></li>
-            <li><a th:href="@{/ui/inventory/reports/movement}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-chart-bar" style="width:20px;"></i> Inventory Movement</a></li>
             <li><a th:href="@{/ui/inventory/opname}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-clipboard-check" style="width:20px;"></i> Stock Opname</a></li>
             <li><a th:href="@{/ui/inventory/reorder-point}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-exclamation-triangle" style="width:20px;"></i> Reorder Point</a></li>
+            <li><a th:href="@{/ui/reports/executive-analytics}" style="display:block; padding:10px 20px 10px 40px; color:#93c5fd; text-decoration:none;"><i class="fas fa-folder-open" style="width:20px;"></i> Laporan &rarr; Reports &amp; Analytics</a></li>
         </ul>
+        </li>
+
+        <!-- REPORTS & ANALYTICS -->
+        <li class="erp-tree__folder" th:if="${user != null and user.permissions != null and (user.permissions.contains('report.exec.read') or (user.roles != null and (user.roles.contains('ADMIN') or user.roles.contains('ROLE_ADMIN'))))}">
+            <button type="button" class="erp-tree__folder-trigger" onclick="toggleMenu('menu-reports')" aria-expanded="false" aria-controls="menu-reports">
+                <i class="fas fa-folder erp-tree__folder-icon" aria-hidden="true"></i>
+                <span class="erp-tree__folder-label">REPORTS &amp; ANALYTICS</span>
+                <span class="erp-tree__toggle" id="icon-menu-reports" aria-hidden="true">+</span>
+            </button>
+            <ul id="menu-reports" class="erp-tree__children" hidden>
+                <li><a th:href="@{/ui/reports/executive-analytics}" style="display:block; padding:10px 20px 10px 40px; color:#93c5fd; text-decoration:none; font-weight:600;"><i class="fas fa-tachometer-alt" style="width:20px;"></i> Executive Analytics (KPI)</a></li>
+
+                <li style="padding:12px 20px 4px 40px; font-size:10.5px; letter-spacing:.8px; color:#64748b; font-weight:700; text-transform:uppercase;">Financial Statements</li>
+                <li><a th:href="@{/ui/finance/fin-reports/income-statement}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-chart-line" style="width:20px;"></i> Income Statement</a></li>
+                <li><a th:href="@{/ui/finance/fin-reports/balance-sheet}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-scale-balanced" style="width:20px;"></i> Balance Sheet</a></li>
+                <li><a th:href="@{/ui/finance/fin-reports/trial-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-list-ol" style="width:20px;"></i> Trial Balance</a></li>
+                <li><a th:href="@{/ui/finance/fin-reports/cash-flow}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-water" style="width:20px;"></i> Cash Flow</a></li>
+                <li><a th:href="@{/ui/finance/consolidation}" style="display:block; padding:10px 20px 10px 40px; color:#fbbf24; text-decoration:none; font-weight:bold;"><i class="fas fa-globe" style="width:20px;"></i> Consolidated Report</a></li>
+
+                <li style="padding:12px 20px 4px 40px; font-size:10.5px; letter-spacing:.8px; color:#64748b; font-weight:700; text-transform:uppercase;">Receivables &amp; Payables</li>
+                <li><a th:href="@{/ui/finance/reports/aging}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-hourglass-half" style="width:20px;"></i> AR Aging</a></li>
+                <li><a th:href="@{/ui/finance/reports/ap-aging}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-hourglass-end" style="width:20px;"></i> AP Aging</a></li>
+                <li><a th:href="@{/ui/finance/reports/summary-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-list-alt" style="width:20px;"></i> Summary Balance</a></li>
+                <li><a th:href="@{/ui/finance/reports/subsidiary-ledger}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-search-dollar" style="width:20px;"></i> Subsidiary Ledger</a></li>
+
+                <li style="padding:12px 20px 4px 40px; font-size:10.5px; letter-spacing:.8px; color:#64748b; font-weight:700; text-transform:uppercase;">Cost &amp; Inventory</li>
+                <li><a th:href="@{/ui/inventory/cogs}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-cubes" style="width:20px;"></i> COGS &amp; Margin</a></li>
+                <li><a th:href="@{/ui/inventory/reports/movement}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-chart-bar" style="width:20px;"></i> Inventory Report</a></li>
+                <li><a th:href="@{/ui/inventory/stock-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-boxes" style="width:20px;"></i> Stock Balance</a></li>
+                <li><a th:href="@{/ui/inventory/reorder-point}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-exclamation-triangle" style="width:20px;"></i> Reorder Point</a></li>
+
+                <li style="padding:12px 20px 4px 40px; font-size:10.5px; letter-spacing:.8px; color:#64748b; font-weight:700; text-transform:uppercase;">Audit</li>
+                <li><a th:href="@{/ui/finance/anomalies}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-shield-alt" style="width:20px;"></i> Anomaly Audit</a></li>
+                <li><a th:href="@{/ui/purchasing/three-way-match}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-check-double" style="width:20px;"></i> 3-Way Match</a></li>
+            </ul>
         </li>
 
         <!-- FINANCE -->
@@ -134,20 +168,9 @@
             <li><a th:href="@{/ui/finance/ap-payments}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-money-bill-wave" style="width:20px;"></i> AP Payments</a></li>
             <li><a th:href="@{/ui/finance/batch-process}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-tasks" style="width:20px;"></i> Batch Journal</a></li>
             <li><a th:href="@{/ui/finance/fiscal-periods}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-lock" style="width:20px;"></i> Fiscal Periods</a></li>
-            <li><a th:href="@{/ui/finance/anomalies}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-shield-alt" style="width:20px;"></i> Anomali Data (AI Check)</a></li>
-            <li><a th:href="@{/ui/finance/reports/aging}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-hourglass-half" style="width:20px;"></i> AR Aging Report</a></li>
-            <li><a th:href="@{/ui/finance/reports/summary-balance}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-list-alt" style="width:20px;"></i> Summary Balance</a></li>
-            <li><a th:href="@{/ui/finance/reports/subsidiary-ledger}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-search-dollar" style="width:20px;"></i> Subsidiary Ledger</a></li>
-            <li><a th:href="@{/ui/finance/fin-reports/income-statement}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-chart-line" style="width:20px;"></i> Income Statement</a></li>
-            <li><a th:href="@{/ui/finance/fin-reports/balance-sheet}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-balance-scale-left" style="width:20px;"></i> Balance Sheet</a></li> 
-            <li><a th:href="@{/ui/finance/fin-reports/cash-flow}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-water" style="width:20px;"></i> Cash Flow</a></li>
-			<li>
-    <a th:href="@{/ui/finance/consolidation}" style="display:block; padding:10px 20px 10px 40px; color:#fbbf24; text-decoration:none; font-weight:bold;">
-        <i class="fas fa-globe" style="width:20px;"></i> Consolidated Report
-    </a>
-</li>
-<li><a th:href="@{/ui/finance/account-determination}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-map" style="width:20px;"></i> Account Determination</a></li>
-<li><a th:href="@{/ui/tax/coretax}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-invoice" style="width:20px;"></i> Coretax e-Faktur</a></li>
+            <li><a th:href="@{/ui/finance/account-determination}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-map" style="width:20px;"></i> Account Determination</a></li>
+            <li><a th:href="@{/ui/tax/coretax}" style="display:block; padding:10px 20px 10px 40px; color:#cbd5e1; text-decoration:none;"><i class="fas fa-file-invoice" style="width:20px;"></i> Coretax e-Faktur</a></li>
+            <li><a th:href="@{/ui/reports/executive-analytics}" style="display:block; padding:10px 20px 10px 40px; color:#93c5fd; text-decoration:none;"><i class="fas fa-folder-open" style="width:20px;"></i> Laporan &rarr; Reports &amp; Analytics</a></li>
 		</ul>
 		</li>
 		
@@ -221,7 +244,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', function() {
-            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm', 'menu-security', 'menu-help'];
+            var menus = ['menu-master', 'menu-hr', 'menu-purchasing', 'menu-sales', 'menu-inventory', 'menu-finance', 'menu-crm', 'menu-security', 'menu-help', 'menu-reports'];
             var currentPath = window.location.pathname;
 
             menus.forEach(function(menuId) {
@@ -238,6 +261,7 @@
                 if (menuId === 'menu-inventory' && currentPath.includes('/inventory')) shouldAutoOpen = true;
                 if (menuId === 'menu-finance' && currentPath.includes('/finance')) shouldAutoOpen = true;
                 if (menuId === 'menu-security' && currentPath.includes('/users')) shouldAutoOpen = true;
+                if (menuId === 'menu-reports' && (currentPath.includes('/reports') || currentPath.includes('/fin-reports') || currentPath.includes('/inventory/cogs') || currentPath.includes('/finance/anomalies') || currentPath.includes('/finance/consolidation') || currentPath.includes('/purchasing/three-way-match'))) shouldAutoOpen = true;
 
                 setFolderOpen(menuId, shouldAutoOpen || state === 'open');
             });

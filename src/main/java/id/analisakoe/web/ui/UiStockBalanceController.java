@@ -124,6 +124,36 @@ public class UiStockBalanceController {
             warehouses.add(m);
         }
 
+        // ===== V83: Peringatan batch kedaluwarsa (<= 30 hari) ala SAP WM =====
+        @SuppressWarnings("unchecked")
+        List<Object[]> expRows = em.createNativeQuery(
+            "SELECT i.code, i.name, w.code, w.name, b.batch_no, b.expired_date, b.qty, b.bin_location " +
+            "FROM inv.stock_batch b " +
+            "JOIN md.item i ON i.id = b.item_id " +
+            "JOIN md.warehouse w ON w.id = b.warehouse_id " +
+            "WHERE b.tenant_id = :tenantId AND b.company_id = :compId AND b.qty > 0 " +
+            "  AND b.expired_date IS NOT NULL AND b.expired_date <= CURRENT_DATE + INTERVAL '30 days' " +
+            "ORDER BY b.expired_date ASC, i.code ASC")
+            .setParameter("tenantId", tenantId).setParameter("compId", compId)
+            .getResultList();
+        List<Map<String, Object>> expiringBatches = new ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (Object[] r : expRows) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("itemCode", r[0] != null ? r[0].toString() : "-");
+            m.put("itemName", r[1] != null ? r[1].toString() : "-");
+            m.put("whCode", r[2] != null ? r[2].toString() : "-");
+            m.put("batchNo", r[4] != null ? r[4].toString() : "-");
+            m.put("expiredDate", r[5] != null ? r[5].toString() : "-");
+            long daysLeft = r[5] != null ? java.time.temporal.ChronoUnit.DAYS.between(today,
+                    java.sql.Date.valueOf(r[5].toString()).toLocalDate()) : -1;
+            m.put("daysLeft", daysLeft < 0 ? "KEDALUWARSA" : daysLeft + " hari");
+            m.put("qty", r[6] != null ? new java.math.BigDecimal(r[6].toString()).stripTrailingZeros().toPlainString() : "0");
+            m.put("binLocation", r[7] != null ? r[7].toString() : "-");
+            expiringBatches.add(m);
+        }
+        model.addAttribute("expiringBatches", expiringBatches);
+
         model.addAttribute("user", user);
         model.addAttribute("pageTitle", "Stock Balance");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));

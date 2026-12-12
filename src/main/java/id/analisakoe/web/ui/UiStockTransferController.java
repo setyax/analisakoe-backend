@@ -150,6 +150,28 @@ public class UiStockTransferController {
         return "redirect:/ui/inventory/transfers/" + id + "/view";
     }
 
+    /** V83: Langkah 1 transfer 2-langkah — kirim barang dari gudang asal. */
+    @PostMapping("/{id}/ship")
+    public String ship(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        try {
+            service.ship(id, user != null ? user.getId() : null);
+            ra.addFlashAttribute("success", "Barang dikirim. Status transfer: IN_TRANSIT. Terima barang di gudang tujuan.");
+        } catch (Exception e) { ra.addFlashAttribute("error", e.getMessage()); }
+        return "redirect:/ui/inventory/transfers/" + id + "/view";
+    }
+
+    /** V83: Langkah 2 transfer 2-langkah — terima barang di gudang tujuan. */
+    @PostMapping("/{id}/receive")
+    public String receive(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        try {
+            service.receive(id, user != null ? user.getId() : null);
+            ra.addFlashAttribute("success", "Barang diterima di gudang tujuan. Transfer selesai.");
+        } catch (Exception e) { ra.addFlashAttribute("error", e.getMessage()); }
+        return "redirect:/ui/inventory/transfers/" + id + "/view";
+    }
+
     @PostMapping("/{id}/unconfirm")
     public String unconfirm(@PathVariable Long id, RedirectAttributes ra) {
         try {
@@ -160,9 +182,10 @@ public class UiStockTransferController {
     }
 
     @PostMapping("/{id}/void")
-    public String voidTransfer(@PathVariable Long id, RedirectAttributes ra) {
+    public String voidTransfer(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         try {
-            service.voidTransfer(id);
+            service.voidTransfer(id, user != null ? user.getId() : null);
             ra.addFlashAttribute("success", "Transfer berhasil di-VOID.");
         } catch (Exception e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/ui/inventory/transfers";

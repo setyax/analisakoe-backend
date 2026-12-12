@@ -520,6 +520,78 @@ public class UiDeliveryOrderController {
         return "ui/sales/do_view";
     }
 
+    /**
+     * V83 SAP WM: Cetak Picking List — item diurutkan berdasarkan bin_location
+     * dengan rekomendasi batch FEFO (expired_date terdekat duluan, NULLS LAST).
+     */
+    @GetMapping("/{id}/picking-list")
+    public String pickingList(@PathVariable Long id, HttpSession session, Model model) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        Long compId = user.getActiveCompanyId();
+        model.addAttribute("user", user);
+        model.addAttribute("company", companyMap(user));
+
+        Object[] hdr = (Object[]) em.createNativeQuery(
+                "SELECT d.doc_no, d.doc_date, COALESCE(c.name, '-'), COALESCE(so.doc_no, '-'), " +
+                "       COALESCE(comp.name, '-'), COALESCE(w.name, '-') " +
+                "FROM sal.delivery_order_hdr d " +
+                "LEFT JOIN md.customer c ON d.customer_id = c.id " +
+                "LEFT JOIN sal.sales_order_hdr so ON d.so_id = so.id " +
+                "LEFT JOIN sys.company comp ON d.company_id = comp.id " +
+                "LEFT JOIN md.warehouse w ON w.id = d.warehouse_id " +
+                "WHERE d.id = :id AND d.company_id = :compId")
+                .setParameter("id", id).setParameter("compId", compId)
+                .getSingleResult();
+        model.addAttribute("docNo", hdr[0] != null ? hdr[0].toString() : "-");
+        model.addAttribute("docDate", hdr[1] != null ? hdr[1].toString() : "-");
+        model.addAttribute("customerName", hdr[2]);
+        model.addAttribute("soNo", hdr[3]);
+        model.addAttribute("companyName", hdr[4]);
+        model.addAttribute("warehouseName", hdr[5]);
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT COALESCE(i.code, '-'), COALESCE(i.name, '-'), " +
+                "       COALESCE(u.code, '-'), d.qty, " +
+                "       COALESCE(sb.bin_location, 'BELUM DISETEMPEL'), " +
+                "       (SELECT b1.batch_no FROM inv.stock_batch b1 " +
+                "         WHERE b1.tenant_id = dh.tenant_id AND b1.company_id = dh.company_id " +
+                "           AND b1.warehouse_id = dh.warehouse_id AND b1.item_id = d.item_id " +
+                "           AND b1.qty > 0 " +
+                "         ORDER BY b1.expired_date ASC NULLS LAST, b1.id ASC LIMIT 1) AS fefo_batch, " +
+                "       (SELECT b2.expired_date FROM inv.stock_batch b2 " +
+                "         WHERE b2.tenant_id = dh.tenant_id AND b2.company_id = dh.company_id " +
+                "           AND b2.warehouse_id = dh.warehouse_id AND b2.item_id = d.item_id " +
+                "           AND b2.qty > 0 " +
+                "         ORDER BY b2.expired_date ASC NULLS LAST, b2.id ASC LIMIT 1) AS fefo_expired " +
+                "FROM sal.delivery_order_dtl d " +
+                "JOIN sal.delivery_order_hdr dh ON dh.id = d.header_id " +
+                "LEFT JOIN md.item i ON i.id = d.item_id " +
+                "LEFT JOIN md.uom u ON u.id = d.uom_id " +
+                "LEFT JOIN inv.stock_balance sb ON sb.item_id = d.item_id " +
+                "  AND sb.warehouse_id = dh.warehouse_id AND sb.tenant_id = dh.tenant_id " +
+                "WHERE d.header_id = :id AND dh.company_id = :compId " +
+                "ORDER BY CASE WHEN COALESCE(sb.bin_location, 'ZZZ') = 'ZZZ' THEN 'ZZZ' ELSE sb.bin_location END, i.code")
+                .setParameter("id", id).setParameter("compId", compId)
+                .getResultList();
+        List<Map<String, Object>> picks = new ArrayList<>();
+        int no = 1;
+        for (Object[] r : rows) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("no", no++);
+            m.put("itemCode", r[0] != null ? r[0].toString() : "-");
+            m.put("itemName", r[1] != null ? r[1].toString() : "-");
+            m.put("uom", r[2] != null ? r[2].toString() : "-");
+            m.put("qty", r[3] != null ? new java.math.BigDecimal(r[3].toString()).stripTrailingZeros().toPlainString() : "0");
+            m.put("binLocation", r[4] != null ? r[4].toString() : "-");
+            m.put("fefoBatch", r[5] != null ? r[5].toString() : "-");
+            m.put("fefoExpired", r[6] != null ? r[6].toString() : "-");
+            picks.add(m);
+        }
+        model.addAttribute("picks", picks);
+        return "ui/inventory/picking_list_print";
+    }
+
     @GetMapping("/{id}/print")
     public String print(@PathVariable Long id, HttpSession session, Model model) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);

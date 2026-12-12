@@ -78,13 +78,34 @@ public class StockTransferService {
     }
 
     @Transactional
-    public void voidTransfer(Long id) {
+    public void voidTransfer(Long id, Long userId) {
         StockTransferHdr hdr = repo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Transfer tidak ditemukan."));
-        if ("CONFIRMED".equalsIgnoreCase(hdr.getStatus())) {
+        String st = hdr.getStatus() == null ? "" : hdr.getStatus().toUpperCase();
+        if ("IN_TRANSIT".equals(st)) {
+            // V83: barang sudah keluar dari gudang asal tapi belum diterima
+            // -> kembalikan stok ke gudang asal + lepaskan in-transit.
+            Long tenantId = validateWarehousePair(hdr.getFromWarehouseId(), hdr.getToWarehouseId());
+            if (hdr.getDetails() == null || hdr.getDetails().isEmpty()) {
+                throw new IllegalStateException("Transfer tidak memiliki detail barang.");
+            }
+            for (StockTransferDtl detail : hdr.getDetails()) {
+                BigDecimal cost = detail.getTransferredCost() == null ? BigDecimal.ZERO
+                        : detail.getTransferredCost();
+                stockValuationService.stockInForTenant(
+                        tenantId, detail.getItemId(), hdr.getFromWarehouseId(), detail.getQty(), cost,
+                        java.time.LocalDate.now(), "TRANSFER_SHIP_VOID", hdr.getId(), hdr.getDocNo(),
+                        "Void in-transit: kembali " + hdr.getDocNo());
+                releaseInTransit(tenantId, hdr.getFromWarehouseId(), detail.getItemId(), detail.getQty());
+            }
+            hdr.setStatus("VOID");
+            repo.save(hdr);
+            return;
+        }
+        if ("CONFIRMED".equalsIgnoreCase(st)) {
             throw new IllegalStateException("Transfer CONFIRMED tidak boleh di-VOID langsung. Gunakan Unconfirm terlebih dahulu.");
         }
-        if ("VOID".equalsIgnoreCase(hdr.getStatus())) {
+        if ("VOID".equalsIgnoreCase(st)) {
             throw new IllegalStateException("Transfer sudah VOID.");
         }
         hdr.setStatus("VOID");
@@ -137,6 +158,99 @@ public class StockTransferService {
             throw new IllegalStateException("Hanya transfer berstatus DRAFT atau VOID yang dapat dihapus. Status saat ini: " + st);
         }
         repo.delete(hdr); // details ter-cascade (orphanRemoval + CascadeType.ALL)
+    }
+
+    /**
+     * V83 SAP WM — Langkah 1 dari transfer 2-langkah: barang keluar dari gudang asal
+     * dan berpindah ke status IN_TRANSIT (in_transit_qty pada saldo gudang asal).
+     */
+    @Transactional
+    public void ship(Long id, Long userId) {
+        StockTransferHdr hdr = repo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Transfer tidak ditemukan."));
+        if (!"DRAFT".equalsIgnoreCase(hdr.getStatus())) {
+            throw new IllegalStateException("Hanya transfer berstatus DRAFT yang dapat dikirim (ship).");
+        }
+        Long tenantId = validateWarehousePair(hdr.getFromWarehouseId(), hdr.getToWarehouseId());
+        if (hdr.getTenantId() == null || !tenantId.equals(hdr.getTenantId())) {
+            throw new IllegalStateException("Tenant transfer tidak sesuai dengan tenant gudang.");
+        }
+        if (hdr.getTransferDate() == null) throw new IllegalStateException("Tanggal transfer belum diisi.");
+        if (hdr.getDetails() == null || hdr.getDetails().isEmpty()) {
+            throw new IllegalStateException("Transfer tidak memiliki detail barang.");
+        }
+        for (StockTransferDtl detail : hdr.getDetails()) {
+            if (detail.getItemId() == null || detail.getQty() == null || detail.getQty().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException("Detail transfer memiliki item atau qty yang tidak valid.");
+            }
+            BigDecimal cost = stockValuationService.stockOutForTenant(
+                    tenantId, detail.getItemId(), hdr.getFromWarehouseId(), detail.getQty(),
+                    hdr.getTransferDate(), "TRANSFER_OUT", hdr.getId(), hdr.getDocNo(),
+                    "Ship keluar " + hdr.getDocNo());
+            detail.setTransferredCost(cost);
+            increaseInTransit(tenantId, hdr.getFromWarehouseId(), detail.getItemId(), detail.getQty());
+        }
+        hdr.setStatus("IN_TRANSIT");
+        hdr.setShippedAt(java.time.LocalDateTime.now());
+        repo.save(hdr);
+    }
+
+    /**
+     * V83 SAP WM — Langkah 2 dari transfer 2-langkah: penerimaan barang di gudang tujuan.
+     * Nilai barang memakai cost yang disimpan saat ship (transferred_cost).
+     */
+    @Transactional
+    public void receive(Long id, Long userId) {
+        StockTransferHdr hdr = repo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Transfer tidak ditemukan."));
+        if (!"IN_TRANSIT".equalsIgnoreCase(hdr.getStatus())) {
+            throw new IllegalStateException("Hanya transfer berstatus IN_TRANSIT yang dapat diterima (receive).");
+        }
+        Long tenantId = validateWarehousePair(hdr.getFromWarehouseId(), hdr.getToWarehouseId());
+        if (hdr.getDetails() == null || hdr.getDetails().isEmpty()) {
+            throw new IllegalStateException("Transfer tidak memiliki detail barang.");
+        }
+        for (StockTransferDtl detail : hdr.getDetails()) {
+            BigDecimal cost = detail.getTransferredCost() == null ? BigDecimal.ZERO
+                    : detail.getTransferredCost();
+            stockValuationService.stockInForTenant(
+                    tenantId, detail.getItemId(), hdr.getToWarehouseId(), detail.getQty(), cost,
+                    java.time.LocalDate.now(), "TRANSFER_IN", hdr.getId(), hdr.getDocNo(),
+                    "Receive masuk " + hdr.getDocNo());
+            releaseInTransit(tenantId, hdr.getFromWarehouseId(), detail.getItemId(), detail.getQty());
+        }
+        hdr.setStatus("RECEIVED");
+        hdr.setReceivedAt(java.time.LocalDateTime.now());
+        hdr.setReceivedBy(userId);
+        repo.save(hdr);
+    }
+
+    /** in_transit_qty += qty pada saldo gudang asal (dipanggil saat ship). */
+    private void increaseInTransit(Long tenantId, Long warehouseId, Long itemId, BigDecimal qty) {
+        int updated = em.createNativeQuery(
+                "UPDATE inv.stock_balance SET in_transit_qty = in_transit_qty + :qty, last_updated = NOW() " +
+                "WHERE tenant_id = :t AND item_id = :item AND warehouse_id = :w")
+                .setParameter("qty", qty).setParameter("t", tenantId)
+                .setParameter("item", itemId).setParameter("w", warehouseId)
+                .executeUpdate();
+        if (updated == 0) {
+            em.createNativeQuery(
+                    "INSERT INTO inv.stock_balance (tenant_id, item_id, warehouse_id, qty, avg_cost, total_value, in_transit_qty) " +
+                    "VALUES (:t, :item, :w, 0, 0, 0, :qty)")
+                    .setParameter("t", tenantId).setParameter("item", itemId)
+                    .setParameter("w", warehouseId).setParameter("qty", qty)
+                    .executeUpdate();
+        }
+    }
+
+    /** in_transit_qty -= qty (dibatasi >= 0) pada saldo gudang asal (dipanggil saat receive/void). */
+    private void releaseInTransit(Long tenantId, Long warehouseId, Long itemId, BigDecimal qty) {
+        em.createNativeQuery(
+                "UPDATE inv.stock_balance SET in_transit_qty = GREATEST(in_transit_qty - :qty, 0), last_updated = NOW() " +
+                "WHERE tenant_id = :t AND item_id = :item AND warehouse_id = :w")
+                .setParameter("qty", qty).setParameter("t", tenantId)
+                .setParameter("item", itemId).setParameter("w", warehouseId)
+                .executeUpdate();
     }
 
     private Long validateWarehousePair(Long fromWarehouseId, Long toWarehouseId) {

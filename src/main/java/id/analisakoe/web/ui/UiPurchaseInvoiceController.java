@@ -70,13 +70,24 @@ public class UiPurchaseInvoiceController {
         model.addAttribute("pageTitle", "Purchase Invoices");
         model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
 
-        String sql = "SELECT h.id, h.doc_no, h.invoice_date, COALESCE(s.name, '-') AS supplier_name, " +
-                     "COALESCE(h.currency, 'IDR') AS currency, COALESCE(h.total_amount, 0) AS total_amount, " +
-                     "h.due_date, COALESCE(h.supplier_invoice_no, '-') AS faktur_supplier, " +
-                     "COALESCE(h.remarks, '') AS remarks, h.status, COALESCE(h.tax_amount, 0) " +
-                     "FROM pur.purchase_invoice_hdr h " +
-                     "LEFT JOIN md.supplier s ON h.supplier_id = s.id " +
-                     "WHERE h.tenant_id = :tenantId AND h.company_id = :companyId ORDER BY h.id DESC";
+        String sql = """
+                     SELECT h.id, h.doc_no, h.invoice_date, COALESCE(s.name, '-') AS supplier_name,
+                            COALESCE(h.currency, 'IDR') AS currency, COALESCE(h.total_amount, 0) AS total_amount,
+                            h.due_date, COALESCE(h.supplier_invoice_no, '-') AS faktur_supplier,
+                            COALESCE(h.remarks, '') AS remarks, h.status, COALESCE(h.tax_amount, 0),
+                            (SELECT COUNT(*) FROM fin.journal_hdr j
+                              WHERE j.tenant_id = h.tenant_id AND j.company_id = h.company_id
+                                AND j.journal_type IN ('PURCHASE', 'AP_INVOICE')
+                                AND j.status = 'POSTED'
+                                AND (
+                                    (j.ref_type IN ('PURCHASE_INVOICE', 'AP_INVOICE') AND j.ref_id = h.id)
+                                    OR j.remarks LIKE '%' || h.doc_no || '%'
+                                )) AS journal_count
+                     FROM pur.purchase_invoice_hdr h
+                     LEFT JOIN md.supplier s ON h.supplier_id = s.id
+                     WHERE h.tenant_id = :tenantId AND h.company_id = :companyId
+                     ORDER BY h.id DESC
+                     """;
 
         List<Map<String, Object>> invoiceList = new ArrayList<>();
         try {
@@ -97,8 +108,11 @@ public class UiPurchaseInvoiceController {
                 map.put("dueDate", dueDate != null ? ((java.sql.Date) dueDate).toLocalDate() : null);
                 map.put("fakturSupplier", row[7]);
                 map.put("remarks", row[8]);
-                map.put("status", row[9]);
+                String status = row[9] != null ? row[9].toString() : "";
+                map.put("status", status);
                 map.put("taxAmount", row[10]);
+                long journalCount = row[11] != null ? ((Number) row[11]).longValue() : 0L;
+                map.put("missingJournal", "POSTED".equals(status) && journalCount == 0);
                 invoiceList.add(map);
             }
         } catch (Exception e) {
@@ -357,7 +371,10 @@ public class UiPurchaseInvoiceController {
                 return "redirect:/ui/purchasing/invoices";
             }
             Object[] h = hdrRaw.get(0);
-            model.addAttribute("docNo", h[0]);
+            String docNo = h[0] != null ? h[0].toString() : "-";
+            String status = h[8] != null ? h[8].toString() : "";
+            model.addAttribute("id", id);
+            model.addAttribute("docNo", docNo);
             model.addAttribute("invoiceDate", h[1] != null ? ((java.sql.Date) h[1]).toLocalDate() : null);
             model.addAttribute("dueDate", h[2] != null ? ((java.sql.Date) h[2]).toLocalDate() : null);
             model.addAttribute("supplierName", h[3]);
@@ -365,8 +382,29 @@ public class UiPurchaseInvoiceController {
             model.addAttribute("totalAmount", h[5]);
             model.addAttribute("taxAmount", h[6]);
             model.addAttribute("remarks", h[7]);
-            model.addAttribute("status", h[8]);
+            model.addAttribute("status", status);
             model.addAttribute("fakturSupplier", h[9]);
+
+            boolean missingJournal = false;
+            if ("POSTED".equals(status)) {
+                long jCount = ((Number) em.createNativeQuery("""
+                        SELECT COUNT(*) FROM fin.journal_hdr j
+                        WHERE j.tenant_id = :tenantId AND j.company_id = :compId
+                          AND j.journal_type IN ('PURCHASE', 'AP_INVOICE')
+                          AND j.status = 'POSTED'
+                          AND (
+                              (j.ref_type IN ('PURCHASE_INVOICE', 'AP_INVOICE') AND j.ref_id = :id)
+                              OR j.remarks LIKE :docPattern
+                          )
+                        """)
+                    .setParameter("tenantId", context.tenantId())
+                    .setParameter("compId", context.companyId())
+                    .setParameter("id", id)
+                    .setParameter("docPattern", "%" + docNo + "%")
+                    .getSingleResult()).longValue();
+                missingJournal = jCount == 0;
+            }
+            model.addAttribute("missingJournal", missingJournal);
 
             String taxType = h[10] != null ? h[10].toString() : "NO_TAX";
             model.addAttribute("taxType", taxType);
@@ -611,7 +649,7 @@ public class UiPurchaseInvoiceController {
     public String confirm(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         SessionUser notifUser = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         try {
-            transactionTemplate.executeWithoutResult(tx -> invoiceService.postInvoice(id));
+            transactionTemplate.executeWithoutResult(tx -> invoiceService.post(id));
             ra.addFlashAttribute("success", "Purchase Invoice berhasil di-post. Hutang Usaha telah diakui (jurnal dibuat).");
             List<?> dn = em.createNativeQuery("SELECT doc_no FROM pur.purchase_invoice_hdr "
                 + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
@@ -623,7 +661,37 @@ public class UiPurchaseInvoiceController {
                 "Purchase Invoice " + docNo + " telah di-post, hutang usaha diakui.",
                 "/api/ui/purchasing/invoices");
         } catch (Exception e) {
-            ra.addFlashAttribute("error", "Gagal post PI: " + e.getMessage());
+            Throwable root = e;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            ra.addFlashAttribute("error", "Gagal post PI: " + root.getMessage());
+        }
+        return "redirect:/ui/purchasing/invoices";
+    }
+
+    @PostMapping("/{id}/repost-journal")
+    public String repostJournal(@PathVariable Long id,
+                                @RequestParam(required = false, defaultValue = "list") String redirect,
+                                HttpSession session, RedirectAttributes ra) {
+        SessionUser notifUser = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        try {
+            transactionTemplate.executeWithoutResult(tx -> invoiceService.repostMissingJournal(id));
+            List<?> dn = em.createNativeQuery("SELECT doc_no FROM pur.purchase_invoice_hdr "
+                + "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id)
+                .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
+                .getResultList();
+            String docNo = dn.isEmpty() ? "INV#" + id : dn.get(0).toString();
+            ra.addFlashAttribute("success", "Jurnal Purchase Invoice " + docNo + " berhasil di-repost ke buku besar.");
+            notif(notifUser, "INV", "Jurnal Invoice " + docNo + " di-repost",
+                "Jurnal PURCHASE untuk Purchase Invoice " + docNo + " telah dibentuk ulang.",
+                "/api/ui/purchasing/invoices/" + id + "/view");
+        } catch (Exception e) {
+            Throwable root = e;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            ra.addFlashAttribute("error", "Gagal repost jurnal PI: " + root.getMessage());
+        }
+        if ("view".equalsIgnoreCase(redirect)) {
+            return "redirect:/ui/purchasing/invoices/" + id + "/view";
         }
         return "redirect:/ui/purchasing/invoices";
     }

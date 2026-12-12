@@ -8,6 +8,8 @@ import id.analisakoe.common.BusinessException;
 import id.analisakoe.fin.service.JournalService;
 import id.analisakoe.pur.entity.*;
 import id.analisakoe.pur.repository.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,9 @@ import java.util.List;
 
 @Service
 public class PurchaseInvoiceService {
+
+    @PersistenceContext
+    private EntityManager em;
 
     @Autowired
     private ContextService context;
@@ -99,20 +104,86 @@ public class PurchaseInvoiceService {
                 && po.getTaxAmount().compareTo(BigDecimal.ZERO) > 0) {
             hdr.setTaxType(po.getTaxType());
             hdr.setTaxAmount(po.getTaxAmount());
+            if ("EXCLUDE".equalsIgnoreCase(po.getTaxType())) {
+                hdr.setTotalAmount(total.add(po.getTaxAmount()));
+            }
         }
         invRepo.save(hdr);
     }
 
+    /** Alias untuk posting Purchase Invoice (delegasi ke {@link #postInvoice(Long)}). */
+    @Transactional
+    public void post(Long id) {
+        postInvoice(id);
+    }
+
     @Transactional
     public void postInvoice(Long invId) {
-        PurchaseInvoiceHdr hdr = invRepo.findByIdAndTenantIdAndCompanyId(invId, context.tenantId(), context.companyId()).orElseThrow(() -> new BusinessException("Invoice tidak ditemukan"));
+        PurchaseInvoiceHdr hdr = invRepo.findByIdAndTenantIdAndCompanyId(invId, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Invoice tidak ditemukan"));
         if (!"DRAFT".equals(hdr.getStatus())) throw new BusinessException("Hanya Invoice DRAFT yang bisa di-posting.");
 
         // === FISCAL PERIOD GUARD — sebelum status berubah POSTED ===
         fiscalPeriodGuard.assertOpen(hdr.getTenantId(), hdr.getCompanyId(),
             hdr.getInvoiceDate(), "AP_INVOICE", hdr.getDocNo());
 
-        // Account determination (OBYC): AP_INVOICE -> GR_IR_CLEARING + AP (+ PPN_MASUKAN)
+        var lines = buildPurchaseJournalLines(hdr);
+
+        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "PURCHASE",
+            "Auto-Journal Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE", hdr.getId(), lines);
+
+        hdr.setStatus("POSTED");
+        invRepo.save(hdr);
+    }
+
+    /**
+     * Bentuk ulang jurnal PURCHASE untuk Purchase Invoice berstatus POSTED
+     * yang belum memiliki jurnal aktif di fin.journal_hdr, sesuai tanggal invoice aslinya.
+     */
+    @Transactional
+    public void repostMissingJournal(Long invoiceId) {
+        PurchaseInvoiceHdr hdr = invRepo.findByIdAndTenantIdAndCompanyId(invoiceId, context.tenantId(), context.companyId())
+            .orElseThrow(() -> new BusinessException("Invoice tidak ditemukan"));
+        if (!"POSTED".equals(hdr.getStatus())) {
+            throw new BusinessException("Hanya Invoice berstatus POSTED yang dapat di-repost jurnalnya.");
+        }
+
+        // Validasi periode akuntansi tanggal invoice asli masih OPEN
+        fiscalPeriodGuard.assertOpen(hdr.getTenantId(), hdr.getCompanyId(),
+            hdr.getInvoiceDate(), "AP_INVOICE", hdr.getDocNo());
+
+        // Cegah duplikasi jurnal aktif pada buku besar
+        if (hasActivePurchaseJournal(hdr)) {
+            throw new BusinessException("Invoice " + hdr.getDocNo() + " sudah memiliki jurnal aktif di fin.journal_hdr.");
+        }
+
+        var lines = buildPurchaseJournalLines(hdr);
+        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "PURCHASE",
+            "Auto-Journal Purchase Invoice " + hdr.getDocNo() + " (Repost)", "PURCHASE_INVOICE", hdr.getId(), lines);
+    }
+
+    private boolean hasActivePurchaseJournal(PurchaseInvoiceHdr hdr) {
+        Long count = ((Number) em.createNativeQuery("""
+                SELECT COUNT(*)
+                FROM fin.journal_hdr j
+                WHERE j.tenant_id = :tenantId
+                  AND j.company_id = :companyId
+                  AND j.journal_type IN ('PURCHASE', 'AP_INVOICE')
+                  AND j.status = 'POSTED'
+                  AND (
+                      (j.ref_type IN ('PURCHASE_INVOICE', 'AP_INVOICE') AND j.ref_id = :invId)
+                      OR j.remarks LIKE :docPattern
+                  )
+                """)
+            .setParameter("tenantId", hdr.getTenantId())
+            .setParameter("companyId", hdr.getCompanyId())
+            .setParameter("invId", hdr.getId())
+            .setParameter("docPattern", "%" + hdr.getDocNo() + "%")
+            .getSingleResult()).longValue();
+        return count > 0;
+    }
+
+    private List<JournalService.JournalLine> buildPurchaseJournalLines(PurchaseInvoiceHdr hdr) {
         String grIr = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE", "GR_IR_CLEARING");
         String ap   = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE", "AP");
 
@@ -123,22 +194,45 @@ public class PurchaseInvoiceService {
             ? accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE", "PPN_MASUKAN")
             : null;
 
-        // Nilai hutang = DPP + PPN; GR/IR hanya DPP (barang diterima)
+        // total_amount pada header invoice sudah mencakup PPN (DPP + PPN)
+        BigDecimal apTotal = hdr.getTotalAmount() != null ? hdr.getTotalAmount() : BigDecimal.ZERO;
         BigDecimal tax = hasTax ? hdr.getTaxAmount() : BigDecimal.ZERO;
-        BigDecimal apTotal = hdr.getTotalAmount().add(tax);
+        BigDecimal dpp = apTotal.subtract(tax);
+        if (dpp.signum() <= 0) {
+            throw new BusinessException("Nominal DPP Purchase Invoice " + hdr.getDocNo() + " tidak valid (" + dpp + ").");
+        }
 
         var lines = new java.util.ArrayList<JournalService.JournalLine>();
-        lines.add(new JournalService.JournalLine(grIr, hdr.getTotalAmount(), BigDecimal.ZERO, "GR/IR Clearing (penyelesaian)"));
+        lines.add(new JournalService.JournalLine(grIr, dpp, BigDecimal.ZERO, "GR/IR Clearing (penyelesaian)"));
         if (hasTax) {
             lines.add(new JournalService.JournalLine(ppn, tax, BigDecimal.ZERO, "PPN Masukan"));
         }
         lines.add(new JournalService.JournalLine(ap, BigDecimal.ZERO, apTotal, "Hutang Usaha"));
+        return lines;
+    }
 
-        journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "PURCHASE",
-            "Auto-Journal Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE", hdr.getId(), lines);
+    private List<JournalService.JournalLine> buildPurchaseReversalLines(PurchaseInvoiceHdr hdr, String trxKey, String suffix) {
+        String revAp   = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), trxKey, "AP");
+        String revGrIr = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), trxKey, "GR_IR_CLEARING");
 
-        hdr.setStatus("POSTED");
-        invRepo.save(hdr);
+        boolean hasTax = hdr.getTaxAmount() != null
+            && hdr.getTaxAmount().compareTo(BigDecimal.ZERO) > 0
+            && hdr.getTaxType() != null && !"NO_TAX".equalsIgnoreCase(hdr.getTaxType());
+        String revPpn = hasTax
+            ? accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), trxKey, "PPN_MASUKAN")
+            : null;
+
+        BigDecimal apTotal = hdr.getTotalAmount() != null ? hdr.getTotalAmount() : BigDecimal.ZERO;
+        BigDecimal tax = hasTax ? hdr.getTaxAmount() : BigDecimal.ZERO;
+        BigDecimal dpp = apTotal.subtract(tax);
+
+        var lines = new java.util.ArrayList<JournalService.JournalLine>();
+        lines.add(new JournalService.JournalLine(revAp, apTotal, BigDecimal.ZERO, "Hutang Usaha (" + suffix + ")"));
+        lines.add(new JournalService.JournalLine(revGrIr, BigDecimal.ZERO, dpp, "GR/IR Clearing (" + suffix + ")"));
+        if (hasTax) {
+            lines.add(new JournalService.JournalLine(revPpn, BigDecimal.ZERO, tax, "PPN Masukan (" + suffix + ")"));
+        }
+        return lines;
     }
 
     @Transactional
@@ -156,25 +250,7 @@ public class PurchaseInvoiceService {
         PurchaseInvoiceHdr hdr = invRepo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId()).orElseThrow(() -> new BusinessException("Invoice tidak ditemukan"));
         if (!"POSTED".equals(hdr.getStatus())) throw new BusinessException("Hanya Invoice POSTED yang bisa di-Unpost.");
 
-        // Jurnal Pembalik (Reversal) — account determination AP_INVOICE_REVERSAL
-        String revAp   = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_REVERSAL", "AP");
-        String revGrIr = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_REVERSAL", "GR_IR_CLEARING");
-
-        boolean hasTaxRev = hdr.getTaxAmount() != null
-            && hdr.getTaxAmount().compareTo(BigDecimal.ZERO) > 0
-            && hdr.getTaxType() != null && !"NO_TAX".equalsIgnoreCase(hdr.getTaxType());
-        String revPpn = hasTaxRev
-            ? accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_REVERSAL", "PPN_MASUKAN")
-            : null;
-        BigDecimal taxRev = hasTaxRev ? hdr.getTaxAmount() : BigDecimal.ZERO;
-        BigDecimal apTotalRev = hdr.getTotalAmount().add(taxRev);
-
-        var revLines = new java.util.ArrayList<JournalService.JournalLine>();
-        revLines.add(new JournalService.JournalLine(revAp, apTotalRev, BigDecimal.ZERO, "Hutang Usaha (Reversal)"));
-        revLines.add(new JournalService.JournalLine(revGrIr, BigDecimal.ZERO, hdr.getTotalAmount(), "GR/IR Clearing (Reversal)"));
-        if (hasTaxRev) {
-            revLines.add(new JournalService.JournalLine(revPpn, BigDecimal.ZERO, taxRev, "PPN Masukan (Reversal)"));
-        }
+        var revLines = buildPurchaseReversalLines(hdr, "AP_INVOICE_REVERSAL", "Reversal");
 
         journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE",
             "Unpost Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE_UNPOST", hdr.getId(), revLines);
@@ -189,24 +265,7 @@ public class PurchaseInvoiceService {
 
         // Jika invoice sudah POSTED, buat jurnal pembalik
         if ("POSTED".equals(hdr.getStatus())) {
-            String vAp   = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_VOID", "AP");
-            String vGrIr = accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_VOID", "GR_IR_CLEARING");
-
-            boolean hasTaxV = hdr.getTaxAmount() != null
-                && hdr.getTaxAmount().compareTo(BigDecimal.ZERO) > 0
-                && hdr.getTaxType() != null && !"NO_TAX".equalsIgnoreCase(hdr.getTaxType());
-            String vPpn = hasTaxV
-                ? accDet.resolveAccountCode(hdr.getTenantId(), hdr.getCompanyId(), "AP_INVOICE_VOID", "PPN_MASUKAN")
-                : null;
-            BigDecimal taxV = hasTaxV ? hdr.getTaxAmount() : BigDecimal.ZERO;
-            BigDecimal apTotalV = hdr.getTotalAmount().add(taxV);
-
-            var vLines = new java.util.ArrayList<JournalService.JournalLine>();
-            vLines.add(new JournalService.JournalLine(vAp, apTotalV, BigDecimal.ZERO, "Hutang Usaha (Void)"));
-            vLines.add(new JournalService.JournalLine(vGrIr, BigDecimal.ZERO, hdr.getTotalAmount(), "GR/IR Clearing (Void)"));
-            if (hasTaxV) {
-                vLines.add(new JournalService.JournalLine(vPpn, BigDecimal.ZERO, taxV, "PPN Masukan (Void)"));
-            }
+            var vLines = buildPurchaseReversalLines(hdr, "AP_INVOICE_VOID", "Void");
 
             journalService.createJournal(hdr.getTenantId(), hdr.getCompanyId(), hdr.getInvoiceDate(), "REVERSE",
                 "Void Purchase Invoice " + hdr.getDocNo(), "PURCHASE_INVOICE_VOID", hdr.getId(), vLines);

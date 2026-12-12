@@ -177,11 +177,17 @@ public class UiGrnController {
                        @RequestParam("itemId") ArrayList<Long> itemIds,
                        @RequestParam("uomId") ArrayList<Long> uomIds,
                        @RequestParam("qtyReceived") ArrayList<BigDecimal> qtys,
+                       @RequestParam(value = "batchNo", required = false) ArrayList<String> batchNos,
+                       @RequestParam(value = "expiredDate", required = false) ArrayList<String> batchDates,
                        RedirectAttributes ra) {
         try {
             var lines = new ArrayList<GrnService.LineReq>();
             for (int i = 0; i < itemIds.size(); i++) {
-                lines.add(new GrnService.LineReq(itemIds.get(i), uomIds.get(i), qtys.get(i)));
+                String bNo = (batchNos != null && i < batchNos.size()) ? batchNos.get(i) : null;
+                String bDt = (batchDates != null && i < batchDates.size()) ? batchDates.get(i) : null;
+                LocalDate bDate = (bDt != null && !bDt.isBlank()) ? LocalDate.parse(bDt) : null;
+                lines.add(new GrnService.LineReq(itemIds.get(i), uomIds.get(i), qtys.get(i),
+                        (bNo != null && !bNo.isBlank()) ? bNo : null, bDate));
             }
             service.createGrn(poId, docDate, remarks, lines);
             ra.addFlashAttribute("success", "GRN berhasil disimpan (DRAFT).");
@@ -277,7 +283,8 @@ public class UiGrnController {
 
             // === 3. Ambil detail GRN + harga dari PO ===
             List<Object[]> details = em.createNativeQuery(
-                "SELECT gd.item_id, gd.uom_id, gd.qty_received, COALESCE(pod.price, 0) AS unit_cost " +
+                "SELECT gd.item_id, gd.uom_id, gd.qty_received, COALESCE(pod.price, 0) AS unit_cost, " +
+                "       gd.batch_no, gd.expired_date " +
                 "FROM pur.grn_dtl gd " +
                 "JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
                 "LEFT JOIN pur.purchase_order_dtl pod " +
@@ -362,6 +369,23 @@ public class UiGrnController {
                 // Stok masuk dengan unit_cost = harga PO (dalam satuan dasar)
                 inventoryService.stockIn(itemId, 1L, qtyBase, costBase,
                     grnDate, "GRN", id, grnNo, "Penerimaan dari GRN " + grnNo);
+
+                // === V83: Batch intake (SAP WM) — upsert saldo batch ===
+                String batchNo = (d.length > 4 && d[4] != null) ? d[4].toString().trim() : null;
+                LocalDate batchExp = (d.length > 5 && d[5] != null)
+                        ? java.sql.Date.valueOf(d[5].toString()).toLocalDate() : null;
+                if (batchNo != null && !batchNo.isEmpty()) {
+                    upsertBatch(grnTenant, itemId, 1L, batchNo, batchExp, qtyBase);
+                    // Tandai movement IN terakhir GRN ini dengan info batch (traceability)
+                    em.createNativeQuery(
+                        "UPDATE inv.stock_movement SET batch_no = :bno, expired_date = :bexp " +
+                        "WHERE id = (SELECT id FROM inv.stock_movement " +
+                        "  WHERE ref_type = 'GRN' AND ref_id = :rid AND item_id = :item " +
+                        "    AND tenant_id = :t ORDER BY id DESC LIMIT 1)")
+                        .setParameter("bno", batchNo).setParameter("bexp", batchExp)
+                        .setParameter("rid", id).setParameter("item", itemId)
+                        .setParameter("t", grnTenant).executeUpdate();
+                }
 
                 // Kelompokkan nilai per valuation_class item (ala SAP OBYC)
                 String vc = itemValuationClass(grnTenant, itemId);
@@ -746,6 +770,32 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
             .setParameter("id", itemId).setParameter("tenantId", tenantId)
             .getResultList().stream().findFirst().orElse(null);
         return v == null ? "DEFAULT" : String.valueOf(v);
+    }
+
+    /**
+     * V83 SAP WM: upsert saldo batch (inv.stock_batch) saat GRN batch intake.
+     * qty bertambah atomik; expired_date/bin_location mengikuti data terbaru.
+     */
+    private void upsertBatch(Long tenantId, Long itemId, Long warehouseId,
+                             String batchNo, LocalDate expiredDate, BigDecimal qtyBase) {
+        em.createNativeQuery(
+            "INSERT INTO inv.stock_batch " +
+            "  (tenant_id, company_id, warehouse_id, item_id, batch_no, expired_date, bin_location, qty) " +
+            "SELECT :t, :c, :w, :item, :bno, :bexp, sb.bin_location, :qty FROM inv.stock_balance sb " +
+            "  WHERE sb.tenant_id = :t AND sb.item_id = :item AND sb.warehouse_id = :w " +
+            "ON CONFLICT (tenant_id, company_id, warehouse_id, item_id, batch_no) DO UPDATE " +
+            "  SET qty = inv.stock_batch.qty + EXCLUDED.qty, " +
+            "      expired_date = COALESCE(EXCLUDED.expired_date, inv.stock_batch.expired_date), " +
+            "      bin_location = COALESCE(EXCLUDED.bin_location, inv.stock_batch.bin_location), " +
+            "      updated_at = NOW()")
+            .setParameter("t", tenantId)
+            .setParameter("c", context.companyId())
+            .setParameter("w", warehouseId)
+            .setParameter("item", itemId)
+            .setParameter("bno", batchNo)
+            .setParameter("bexp", expiredDate)
+            .setParameter("qty", qtyBase)
+            .executeUpdate();
     }
 
     private String rootMessage(Throwable t) {

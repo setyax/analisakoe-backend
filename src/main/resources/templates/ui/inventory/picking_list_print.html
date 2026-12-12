@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Picking List - <span th:text="${docNo}">DO</span></title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Courier New', monospace; font-size: 12px; padding: 24px; color: #111; }
+        .kop { display: flex; justify-content: space-between; border-bottom: 3px double #111; padding-bottom: 8px; margin-bottom: 12px; }
+        .kop h1 { font-size: 18px; letter-spacing: 1px; }
+        .kop .company { font-size: 14px; font-weight: bold; }
+        .kop .meta { text-align: right; font-size: 11px; }
+        h2 { text-align: center; font-size: 14px; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 2px; }
+        .sub { text-align: center; font-size: 11px; margin-bottom: 14px; color: #444; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { border: 1px solid #111; padding: 5px 6px; font-size: 11px; }
+        th { background: #e5e7eb; text-transform: uppercase; font-size: 10px; letter-spacing: .5px; }
+        td.center { text-align: center; }
+        td.right { text-align: right; }
+        .bin { font-weight: bold; background: #f3f4f6; }
+        .batch { color: #92400e; font-weight: bold; }
+        .info { display: flex; gap: 32px; font-size: 11px; margin-top: 10px; }
+        .sign { display: flex; justify-content: space-between; margin-top: 48px; font-size: 11px; }
+        .sign div { text-align: center; width: 200px; }
+        .sign .line { border-top: 1px solid #111; margin-top: 52px; padding-top: 4px; }
+        .legend { margin-top: 12px; font-size: 10px; color: #555; }
+        @media print { .no-print { display: none; } }
+        .no-print { margin-bottom: 14px; }
+        .no-print button { padding: 8px 18px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div class="no-print">
+    <button onclick="window.print()">🖨 Print</button>
+    <button onclick="window.close()" style="margin-left:8px;">Tutup</button>
+</div>
+
+<div class="kop">
+    <div>
+        <div class="company" th:text="${companyName}">PT Example</div>
+        <div>PICKING LIST — PENYIAPAN PENGIRIMAN GUDANG</div>
+    </div>
+    <div class="meta">
+        <div>No. DO : <b th:text="${docNo}">-</b></div>
+        <div>Tanggal : <span th:text="${docDate}">-</span></div>
+        <div>Gudang : <span th:text="${warehouseName}">-</span></div>
+    </div>
+</div>
+
+<div class="info">
+    <div>Customer : <b th:text="${customerName}">-</b></div>
+    <div>No. SO : <span th:text="${soNo}">-</span></div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th style="width:32px;">No</th>
+            <th style="width:90px;">Kode Item</th>
+            <th>Nama Item</th>
+            <th style="width:90px;">Bin Location</th>
+            <th style="width:110px;">Batch (FEFO)</th>
+            <th style="width:80px;">Expired</th>
+            <th style="width:70px;">Qty</th>
+            <th style="width:50px;">UoM</th>
+            <th style="width:60px;">✓</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr th:if="${#lists.isEmpty(picks)}">
+            <td colspan="9" style="text-align:center;">Tidak ada item.</td>
+        </tr>
+        <tr th:each="p : ${picks}">
+            <td class="center" th:text="${p.no}">1</td>
+            <td th:text="${p.itemCode}">-</td>
+            <td th:text="${p.itemName}">-</td>
+            <td class="center bin" th:text="${p.binLocation}">-</td>
+            <td class="center batch" th:text="${p.fefoBatch}">-</td>
+            <td class="center" th:text="${p.fefoExpired}">-</td>
+            <td class="right" th:text="${p.qty}">0</td>
+            <td class="center" th:text="${p.uom}">-</td>
+            <td></td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="legend">FEFO (First Expired First Out): ambil batch dengan tanggal kedaluwarsa terdekat terlebih dahulu.
+Urutan ambil mengikuti Bin Location.</p>
+
+<div class="sign">
+    <div><div class="line">Picker / Gudang</div></div>
+    <div><div class="line">Pemeriksa</div></div>
+    <div><div class="line">Penerima</div></div>
+</div>
+</body>
+</html>

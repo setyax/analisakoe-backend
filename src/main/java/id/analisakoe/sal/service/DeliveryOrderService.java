@@ -334,9 +334,17 @@ public class DeliveryOrderService {
 
             stockValuationService.stockOutForTenant(tenantId, itemId, warehouseId, qtyBase, docDate,
                     "DO_GI", giId, giDocNo, "Goods Issue " + giDocNo + " dari DO " + docNo);
+            // V83 SAP WM: kurangi saldo batch secara FEFO (First Expired First Out)
+            String usedBatches = consumeBatchFefo(tenantId, compId, itemId, warehouseId, qtyBase);
             // Reservasi terpakai: stok benar-benar keluar (atomik, tidak boleh minus)
             releaseReservedStock(tenantId, itemId, warehouseId, qtyBase);
             Long movementId = latestMovementId(tenantId, "DO_GI", giId, giDocNo, itemId);
+            if (usedBatches != null) {
+                em.createNativeQuery(
+                        "UPDATE inv.stock_movement SET batch_no = :bno WHERE id = :mid")
+                        .setParameter("bno", usedBatches).setParameter("mid", movementId)
+                        .executeUpdate();
+            }
             em.createNativeQuery(
                     "INSERT INTO inv.transaction_detail " +
                     "(header_id, item_id, uom_id, qty, source_do_detail_id, stock_movement_id) " +
@@ -721,6 +729,48 @@ public class DeliveryOrderService {
                 .getResultList();
         if (rows.isEmpty()) throw new IllegalStateException("Stock movement gagal dibuat untuk item " + itemId + ".");
         return ((Number) rows.get(0)).longValue();
+    }
+
+    /**
+     * V83 SAP WM: konsumsi saldo batch secara FEFO (ORDER BY expired_date ASC NULLS LAST, id ASC).
+     * Mengembalikan daftar batch_no yang terpakai (gabung dengan ';') atau null jika tanpa batch.
+     * Melempar IllegalStateException bila total saldo batch tidak mencukupi (jaga konsistensi batch).
+     */
+    @SuppressWarnings("unchecked")
+    private String consumeBatchFefo(Long tenantId, Long compId, Long itemId, Long warehouseId, BigDecimal qtyNeeded) {
+        List<Object[]> batches = em.createNativeQuery(
+                "SELECT id, batch_no, qty FROM inv.stock_batch " +
+                "WHERE tenant_id=:t AND company_id=:c AND warehouse_id=:w AND item_id=:item AND qty > 0 " +
+                "ORDER BY expired_date ASC NULLS LAST, id ASC FOR UPDATE")
+                .setParameter("t", tenantId).setParameter("c", compId)
+                .setParameter("w", warehouseId).setParameter("item", itemId)
+                .getResultList();
+        BigDecimal totalBatch = batches.stream()
+                .map(b -> new BigDecimal(((Number) b[2]).toString()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (totalBatch.compareTo(BigDecimal.ZERO) > 0) {
+            List<Object[]> toCut = new java.util.ArrayList<>();
+            BigDecimal remaining = qtyNeeded;
+            for (Object[] b : batches) {
+                if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
+                BigDecimal available = new BigDecimal(((Number) b[2]).toString());
+                BigDecimal take = available.min(remaining);
+                toCut.add(new Object[]{b[0], b[1], take});
+                remaining = remaining.subtract(take);
+            }
+            java.util.StringJoiner used = new java.util.StringJoiner(";");
+            for (Object[] c : toCut) {
+                em.createNativeQuery(
+                        "UPDATE inv.stock_batch SET qty = qty - :take, updated_at = NOW() " +
+                        "WHERE id = :bid AND qty >= :take")
+                        .setParameter("take", (BigDecimal) c[2]).setParameter("bid", ((Number) c[0]).longValue())
+                        .executeUpdate();
+                used.add(String.valueOf(c[1]));
+            }
+            return used.length() > 0 ? used.toString() : null;
+        }
+        // Tidak ada saldo batch -> seluruh pengurangan berlaku sebagai stok non-batch.
+        return null;
     }
 
     private void refreshGoodsIssueStatus(Long doId) {

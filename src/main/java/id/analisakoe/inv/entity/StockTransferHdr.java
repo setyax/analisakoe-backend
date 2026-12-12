@@ -1,6 +1,7 @@
 package id.analisakoe.inv.entity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +15,9 @@ public class StockTransferHdr {
     private Long toWarehouseId;
     private String status;
     private String remarks;
+    @Column(name = "shipped_at") private LocalDateTime shippedAt;
+    @Column(name = "received_at") private LocalDateTime receivedAt;
+    @Column(name = "received_by") private Long receivedBy;
 
     @OneToMany(mappedBy = "header", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<StockTransferDtl> details = new ArrayList<>();
@@ -28,5 +32,8 @@ public class StockTransferHdr {
     public Long getToWarehouseId() { return toWarehouseId; } public void setToWarehouseId(Long v) { this.toWarehouseId = v; }
     public String getStatus() { return status; } public void setStatus(String v) { this.status = v; }
     public String getRemarks() { return remarks; } public void setRemarks(String v) { this.remarks = v; }
+    public LocalDateTime getShippedAt() { return shippedAt; } public void setShippedAt(LocalDateTime v) { this.shippedAt = v; }
+    public LocalDateTime getReceivedAt() { return receivedAt; } public void setReceivedAt(LocalDateTime v) { this.receivedAt = v; }
+    public Long getReceivedBy() { return receivedBy; } public void setReceivedBy(Long v) { this.receivedBy = v; }
     public List<StockTransferDtl> getDetails() { return details; }
 }

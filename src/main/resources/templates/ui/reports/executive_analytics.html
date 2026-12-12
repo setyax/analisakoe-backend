@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body style="background-color: #f8fafc; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar}"></aside>
+    <main class="app-main">
+        <header th:replace="~{fragments/header :: header}"></header>
+        <section class="app-content">
+            <div class="erp-container">
+
+                <!-- ================= PAGE HEADER ================= -->
+                <div class="ea-page-head">
+                    <div>
+                        <h2 class="ea-title">Executive Analytics</h2>
+                        <p class="ea-subtitle">
+                            Pusat analitik eksekutif &mdash; Sales &amp; Margin, Overdue AR, Dead Stock, dan Purchasing Spend.
+                            <span class="ea-badge-readonly"><i class="fas fa-lock"></i> Read-only</span>
+                        </p>
+                    </div>
+                    <div class="ea-head-actions">
+                        <span class="ea-tenant-chip">
+                            <i class="fas fa-building"></i>
+                            Tenant <span th:text="${user != null ? user.tenantId : '-'}">-</span>
+                            &middot; Company <span th:text="${user != null ? user.activeCompanyId : '-'}">-</span>
+                        </span>
+                        <button type="button" class="ea-btn-ghost" onclick="window.print()">
+                            <i class="fas fa-print"></i> Cetak
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ================= FILTER PERIODE ================= -->
+                <form method="get" th:action="@{/ui/reports/executive-analytics}" class="ea-filter">
+                    <div class="ea-filter-field">
+                        <label for="fromDate">Dari Tanggal</label>
+                        <input type="date" id="fromDate" name="fromDate" th:value="${fromDate}" required>
+                    </div>
+                    <div class="ea-filter-field">
+                        <label for="toDate">Sampai Tanggal</label>
+                        <input type="date" id="toDate" name="toDate" th:value="${toDate}" required>
+                    </div>
+                    <button type="submit" class="ea-btn-primary"><i class="fas fa-filter"></i> Terapkan Periode</button>
+                    <a th:href="@{/ui/reports/executive-analytics}" class="ea-btn-ghost"><i class="fas fa-rotate-left"></i> Reset</a>
+                    <span class="ea-filter-note">
+                        Overdue AR dihitung per <strong th:text="${toDate}">-</strong> (&gt; 30 hari),
+                        dead stock tanpa mutasi OUT sejak <strong th:text="${deadStockCutoff}">-</strong>.
+                    </span>
+                </form>
+
+                <div th:if="${dateWarning}" class="ea-alert ea-alert-warn" th:text="${dateWarning}"></div>
+                <div th:if="${warnings != null}" class="ea-alert ea-alert-error">
+                    <strong><i class="fas fa-triangle-exclamation"></i> Sebagian KPI tidak dapat dihitung:</strong>
+                    <ul style="margin:8px 0 0 18px; padding:0;">
+                        <li th:each="w : ${warnings}" th:text="${w}"></li>
+                    </ul>
+                </div>
+
+                <!-- ================= 4 KPI CARDS ================= -->
+                <div class="ea-kpi-grid">
+
+                    <!-- KPI 1: Sales & Gross Margin -->
+                    <div class="ea-kpi-card">
+                        <div class="ea-kpi-head">
+                            <span class="ea-kpi-label">Sales &amp; Gross Margin</span>
+                            <span class="ea-kpi-icon ea-icon-green"><i class="fas fa-chart-pie"></i></span>
+                        </div>
+                        <div class="ea-kpi-value" th:text="${#numbers.formatDecimal(grossMarginPct, 1, 'POINT', 2, 'COMMA') + ' %'}">0,00 %</div>
+                        <div class="ea-kpi-caption">Margin kotor periode <span th:text="${fromDate + ' s/d ' + toDate}">-</span></div>
+                        <dl class="ea-kpi-breakdown">
+                            <div><dt>Total Omzet</dt><dd th:text="${'Rp ' + #numbers.formatDecimal(revenue, 0, 'POINT', 2, 'COMMA')}">Rp 0</dd></div>
+                            <div><dt>Total HPP (COGS)</dt><dd th:text="${'Rp ' + #numbers.formatDecimal(cogs, 0, 'POINT', 2, 'COMMA')}">Rp 0</dd></div>
+                            <div><dt>Laba Kotor</dt><dd class="ea-pos" th:text="${'Rp ' + #numbers.formatDecimal(grossProfit, 0, 'POINT', 2, 'COMMA')}">Rp 0</dd></div>
+                        </dl>
+                        <div class="ea-kpi-foot"><i class="fas fa-file-invoice"></i> <span th:text="${invoiceCount}">0</span> sales invoice POSTED</div>
+                    </div>
+
+                    <!-- KPI 2: Overdue AR -->
+                    <div class="ea-kpi-card">
+                        <div class="ea-kpi-head">
+                            <span class="ea-kpi-label">Overdue AR &gt; 30 Hari</span>
+                            <span class="ea-kpi-icon ea-icon-red"><i class="fas fa-hourglass-half"></i></span>
+                        </div>
+                        <div class="ea-kpi-value" th:text="${'Rp ' + #numbers.formatDecimal(overdueAr, 0, 'POINT', 2, 'COMMA')}">Rp 0</div>
+                        <div class="ea-kpi-caption">Piutang jatuh tempo sebelum <span th:text="${overdueCutoff}">-</span></div>
+                        <dl class="ea-kpi-breakdown">
+                            <div><dt>Jumlah Invoice</dt><dd th:text="${overdueCount}">0</dd></div>
+                            <div><dt>Customer Menunggak</dt><dd th:text="${#lists.size(topOverdueCustomers)}">0</dd></div>
+                            <div><dt>Terbesar</dt>
+                                <dd th:text="${#lists.isEmpty(topOverdueCustomers) ? '-' : topOverdueCustomers[0].customerName}">-</dd>
+                            </div>
+                        </dl>
+                        <div class="ea-kpi-foot"><i class="fas fa-triangle-exclamation"></i> Prioritas penagihan</div>
+                    </div>
+
+                    <!-- KPI 3: Dead / Slow-Moving Stock -->
+                    <div class="ea-kpi-card">
+                        <div class="ea-kpi-head">
+                            <span class="ea-kpi-label">Dead Stock &gt; 90 Hari</span>
+                            <span class="ea-kpi-icon ea-icon-amber"><i class="fas fa-boxes-stacked"></i></span>
+                        </div>
+                        <div class="ea-kpi-value" th:text="${'Rp ' + #numbers.formatDecimal(deadStockValue, 0, 'POINT', 2, 'COMMA')}">Rp 0</div>
+                        <div class="ea-kpi-caption">Nilai modal tertahan (tanpa mutasi OUT &ge; 90 hari)</div>
+                        <dl class="ea-kpi-breakdown">
+                            <div><dt>Jumlah Item</dt><dd th:text="${deadStockItemCount}">0</dd></div>
+                            <div><dt>Batas Mutasi</dt><dd th:text="${deadStockCutoff}">-</dd></div>
+                            <div><dt>Status</dt>
+                                <dd th:classappend="${deadStockValue != null and deadStockValue.signum() > 0} ? 'ea-warn' : 'ea-pos'"
+                                    th:text="${deadStockValue != null and deadStockValue.signum() > 0} ? 'Perlu aksi' : 'Sehat'">-</dd>
+                            </div>
+                        </dl>
+                        <div class="ea-kpi-foot"><i class="fas fa-warehouse"></i> Evaluasi slow-moving</div>
+                    </div>
+
+                    <!-- KPI 4: Purchasing Spend & Price Variance -->
+                    <div class="ea-kpi-card">
+                        <div class="ea-kpi-head">
+                            <span class="ea-kpi-label">Purchasing Spend</span>
+                            <span class="ea-kpi-icon ea-icon-blue"><i class="fas fa-truck-fast"></i></span>
+                        </div>
+                        <div class="ea-kpi-value" th:text="${'Rp ' + #numbers.formatDecimal(totalSpend, 0, 'POINT', 2, 'COMMA')}">Rp 0</div>
+                        <div class="ea-kpi-caption">Belanja bersih (belum termasuk PPN) periode terpilih</div>
+                        <dl class="ea-kpi-breakdown">
+                            <div><dt>Supplier Aktif</dt><dd th:text="${#lists.size(supplierSpendRows)}">0</dd></div>
+                            <div><dt>Price Variance</dt>
+                                <dd th:classappend="${totalVariance != null and totalVariance.signum() > 0} ? 'ea-warn' : 'ea-pos'"
+                                    th:text="${'Rp ' + #numbers.formatDecimal(totalVariance, 0, 'POINT', 2, 'COMMA')}">Rp 0</dd>
+                            </div>
+                            <div><dt>Variance %</dt>
+                                <dd th:classappend="${variancePct != null and variancePct.signum() > 0} ? 'ea-warn' : 'ea-pos'"
+                                    th:text="${#numbers.formatDecimal(variancePct, 1, 'POINT', 2, 'COMMA') + ' %'}">0,00 %</dd>
+                            </div>
+                        </dl>
+                        <div class="ea-kpi-foot"><i class="fas fa-scale-balanced"></i> PO vs Purchase Invoice</div>
+                    </div>
+                </div>
+
+                <!-- ================= TABEL DETAIL ================= -->
+                <div class="ea-tables">
+
+                    <!-- 1. Ringkasan Sales & Margin -->
+                    <div class="ea-card">
+                        <div class="ea-card-head">
+                            <h3><i class="fas fa-chart-line"></i> Ringkasan Sales &amp; Gross Margin</h3>
+                            <span class="ea-card-sub" th:text="${fromDate + ' s/d ' + toDate}">-</span>
+                        </div>
+                        <table class="ea-table">
+                            <thead>
+                            <tr><th>Metrik</th><th class="ea-num">Nilai</th><th>Dasar Perhitungan</th></tr>
+                            </thead>
+                            <tbody>
+                            <tr>
+                                <td>Total Omzet Penjualan</td>
+                                <td class="ea-num" th:text="${'Rp ' + #numbers.formatDecimal(revenue, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td>Sales invoice berstatus POSTED (DPP, exclude PPN)</td>
+                            </tr>
+                            <tr>
+                                <td>Total HPP (COGS)</td>
+                                <td class="ea-num" th:text="${'Rp ' + #numbers.formatDecimal(cogs, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td>Jurnal COGS POSTED pada akun EXPENSE</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Laba Kotor</strong></td>
+                                <td class="ea-num"><strong th:text="${'Rp ' + #numbers.formatDecimal(grossProfit, 0, 'POINT', 2, 'COMMA')}">Rp 0</strong></td>
+                                <td>Omzet &minus; HPP</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Gross Margin (%)</strong></td>
+                                <td class="ea-num"><strong th:text="${#numbers.formatDecimal(grossMarginPct, 1, 'POINT', 2, 'COMMA') + ' %'}">0,00 %</strong></td>
+                                <td>Laba Kotor &divide; Omzet &times; 100</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 2. Top 5 Overdue Customers -->
+                    <div class="ea-card">
+                        <div class="ea-card-head">
+                            <h3><i class="fas fa-users"></i> Top 5 Customer Menunggak (&gt; 30 Hari)</h3>
+                            <span class="ea-card-sub" th:text="${'Total: Rp ' + #numbers.formatDecimal(overdueAr, 0, 'POINT', 2, 'COMMA')}">Total</span>
+                        </div>
+                        <table class="ea-table">
+                            <thead>
+                            <tr>
+                                <th>Customer</th>
+                                <th class="ea-num">Invoice</th>
+                                <th class="ea-num">Outstanding</th>
+                                <th>Jatuh Tempo Tertua</th>
+                                <th class="ea-num">Hari Lewat</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="c : ${topOverdueCustomers}">
+                                <td th:text="${c.customerName}">Customer</td>
+                                <td class="ea-num" th:text="${c.invoiceCount}">0</td>
+                                <td class="ea-num ea-warn" th:text="${'Rp ' + #numbers.formatDecimal(c.outstanding, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td th:text="${c.oldestDueDate != null ? #temporals.format(c.oldestDueDate, 'dd MMM yyyy') : '-'}">-</td>
+                                <td class="ea-num" th:text="${c.daysOverdue}">0</td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(topOverdueCustomers)}">
+                                <td colspan="5" class="ea-empty">Tidak ada piutang jatuh tempo &gt; 30 hari. 👍</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 3. Dead & Slow-Moving Stock -->
+                    <div class="ea-card">
+                        <div class="ea-card-head">
+                            <h3><i class="fas fa-boxes-stacked"></i> Dead &amp; Slow-Moving Stock (&gt; 90 Hari)</h3>
+                            <span class="ea-card-sub" th:text="${deadStockItemCount + ' item ' + #numbers.formatDecimal(deadStockValue, 0, 'POINT', 2, 'COMMA')}">-</span>
+                        </div>
+                        <table class="ea-table">
+                            <thead>
+                            <tr>
+                                <th>Kode</th>
+                                <th>Nama Item</th>
+                                <th class="ea-num">Qty</th>
+                                <th class="ea-num">Nilai Modal</th>
+                                <th>Mutasi OUT Terakhir</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="d : ${deadStockRows}">
+                                <td th:text="${d.itemCode}">-</td>
+                                <td th:text="${d.itemName}">-</td>
+                                <td class="ea-num" th:text="${#numbers.formatDecimal(d.qty, 0, 'POINT', 2, 'COMMA') + ' ' + d.uomCode}">0</td>
+                                <td class="ea-num ea-warn" th:text="${'Rp ' + #numbers.formatDecimal(d.value, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td th:text="${d.lastOutDate != null ? #temporals.format(d.lastOutDate, 'dd MMM yyyy') : 'Tidak pernah'}">-</td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(deadStockRows)}">
+                                <td colspan="5" class="ea-empty">Tidak ada item dead/slow-moving pada periode ini.</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <p class="ea-note">
+                            Kriteria: saldo stok &gt; 0 dan tidak ada mutasi <code>OUT</code> sejak
+                            <strong th:text="${deadStockCutoff}">-</strong>. Nilai modal memakai
+                            <code>total_value</code> (fallback <code>qty &times; avg_cost</code>).
+                        </p>
+                    </div>
+
+                    <!-- 4. Purchasing Spend & Price Variance -->
+                    <div class="ea-card">
+                        <div class="ea-card-head">
+                            <h3><i class="fas fa-truck-fast"></i> Purchasing Spend per Supplier &amp; Price Variance</h3>
+                            <span class="ea-card-sub" th:text="${'Total: Rp ' + #numbers.formatDecimal(totalSpend, 0, 'POINT', 2, 'COMMA')}">Total</span>
+                        </div>
+                        <table class="ea-table">
+                            <thead>
+                            <tr>
+                                <th>Supplier</th>
+                                <th class="ea-num">Invoice</th>
+                                <th class="ea-num">Net Spend</th>
+                                <th class="ea-num">Price Variance</th>
+                                <th class="ea-num">Variance %</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="s : ${supplierSpendRows}">
+                                <td th:text="${s.supplierName}">Supplier</td>
+                                <td class="ea-num" th:text="${s.invoiceCount}">0</td>
+                                <td class="ea-num" th:text="${'Rp ' + #numbers.formatDecimal(s.spend, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td class="ea-num"
+                                    th:classappend="${s.priceVariance != null and s.priceVariance.signum() > 0} ? 'ea-warn' : 'ea-pos'"
+                                    th:text="${'Rp ' + #numbers.formatDecimal(s.priceVariance, 0, 'POINT', 2, 'COMMA')}">Rp 0</td>
+                                <td class="ea-num"
+                                    th:classappend="${s.variancePct != null and s.variancePct.signum() > 0} ? 'ea-warn' : 'ea-pos'"
+                                    th:text="${#numbers.formatDecimal(s.variancePct, 1, 'POINT', 2, 'COMMA') + ' %'}">0,00 %</td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(supplierSpendRows)}">
+                                <td colspan="5" class="ea-empty">Belum ada purchase invoice POSTED pada periode ini.</td>
+                            </tr>
+                            </tbody>
+                            <tfoot th:if="${!#lists.isEmpty(supplierSpendRows)}">
+                            <tr>
+                                <td colspan="2"><strong>Total</strong></td>
+                                <td class="ea-num"><strong th:text="${'Rp ' + #numbers.formatDecimal(totalSpend, 0, 'POINT', 2, 'COMMA')}">Rp 0</strong></td>
+                                <td class="ea-num"><strong th:text="${'Rp ' + #numbers.formatDecimal(totalVariance, 0, 'POINT', 2, 'COMMA')}">Rp 0</strong></td>
+                                <td class="ea-num"><strong th:text="${#numbers.formatDecimal(variancePct, 1, 'POINT', 2, 'COMMA') + ' %'}">0,00 %</strong></td>
+                            </tr>
+                            </tfoot>
+                        </table>
+                        <p class="ea-note">
+                            Price variance = &Sigma;((harga invoice &minus; harga PO) &times; qty). Harga PO diambil dari
+                            tautan GRN &rarr; PO line; bila tautan tidak tersedia dipakai harga PO terakhir supplier/item
+                            pada periode. Nilai positif berarti harga beli <strong>di atas</strong> PO (unfavorable).
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+</div>
+
+<style>
+    .ea-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 22px; flex-wrap: wrap; }
+    .ea-title { margin: 0; font-size: 28px; color: #1e293b; font-weight: 700; letter-spacing: -0.5px; }
+    .ea-subtitle { margin: 6px 0 0 0; color: #64748b; font-size: 15px; line-height: 1.5; }
+    .ea-badge-readonly { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-size: 12px; font-weight: 600; vertical-align: middle; }
+    .ea-head-actions { display: flex; align-items: center; gap: 10px; }
+    .ea-tenant-chip { font-size: 12px; color: #475569; background: #fff; border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 10px; white-space: nowrap; }
+    .ea-tenant-chip i { color: #3b82f6; margin-right: 4px; }
+
+    .ea-filter { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+    .ea-filter-field { display: flex; flex-direction: column; gap: 6px; }
+    .ea-filter-field label { font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: .4px; }
+    .ea-filter-field input { border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 12px; font-size: 14px; color: #1e293b; background: #fff; outline: none; }
+    .ea-filter-field input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .15); }
+    .ea-btn-primary { border: 0; border-radius: 9px; padding: 10px 16px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+    .ea-btn-primary:hover { background: #1d4ed8; }
+    .ea-btn-ghost { border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px 15px; background: #fff; color: #334155; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }
+    .ea-btn-ghost:hover { background: #f1f5f9; }
+    .ea-filter-note { font-size: 12px; color: #64748b; line-height: 1.5; flex: 1 1 260px; }
+
+    .ea-alert { border-radius: 12px; padding: 13px 16px; margin-bottom: 18px; font-size: 14px; line-height: 1.5; }
+    .ea-alert-warn { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; }
+    .ea-alert-error { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+
+    .ea-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 18px; margin-bottom: 24px; }
+    .ea-kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 0 2px 4px rgba(15, 23, 42, .04); transition: transform .18s ease, box-shadow .18s ease; display: flex; flex-direction: column; }
+    .ea-kpi-card:hover { transform: translateY(-3px); box-shadow: 0 12px 22px -8px rgba(15, 23, 42, .18); }
+    .ea-kpi-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .ea-kpi-label { font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .6px; }
+    .ea-kpi-icon { width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex: 0 0 auto; }
+    .ea-icon-green { background: #ecfdf5; color: #059669; }
+    .ea-icon-red { background: #fef2f2; color: #dc2626; }
+    .ea-icon-amber { background: #fffbeb; color: #d97706; }
+    .ea-icon-blue { background: #eff6ff; color: #2563eb; }
+    .ea-kpi-value { font-size: 27px; font-weight: 700; color: #0f172a; letter-spacing: -.8px; line-height: 1.2; word-break: break-word; }
+    .ea-kpi-caption { font-size: 12.5px; color: #64748b; margin-top: 5px; line-height: 1.45; }
+    .ea-kpi-breakdown { margin: 14px 0 0 0; padding: 12px 0 0 0; border-top: 1px dashed #e2e8f0; display: flex; flex-direction: column; gap: 7px; }
+    .ea-kpi-breakdown > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .ea-kpi-breakdown dt { font-size: 12.5px; color: #64748b; margin: 0; }
+    .ea-kpi-breakdown dd { font-size: 13px; font-weight: 600; color: #1e293b; margin: 0; text-align: right; }
+    .ea-kpi-foot { margin-top: 12px; font-size: 12px; color: #94a3b8; }
+    .ea-kpi-foot i { margin-right: 5px; }
+
+    .ea-tables { display: flex; flex-direction: column; gap: 20px; }
+    .ea-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 0; overflow: hidden; box-shadow: 0 2px 4px rgba(15, 23, 42, .04); }
+    .ea-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #eef2f7; flex-wrap: wrap; }
+    .ea-card-head h3 { margin: 0; font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 9px; }
+    .ea-card-head h3 i { color: #3b82f6; font-size: 14px; }
+    .ea-card-sub { font-size: 12.5px; color: #64748b; font-weight: 500; }
+
+    .ea-table { width: 100%; border-collapse: collapse; }
+    .ea-table th { text-align: left; padding: 11px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+    .ea-table td { padding: 12px 20px; border-bottom: 1px solid #f1f5f9; color: #334155; font-size: 13.5px; vertical-align: middle; }
+    .ea-table tbody tr:hover td { background: #f8fafc; }
+    .ea-table tfoot td { padding: 13px 20px; background: #f8fafc; border-top: 2px solid #e2e8f0; color: #1e293b; font-size: 13.5px; }
+    .ea-num { text-align: right; white-space: nowrap; }
+    .ea-pos { color: #047857; }
+    .ea-warn { color: #b45309; }
+    .ea-empty { text-align: center; color: #94a3b8; padding: 26px 20px !important; font-style: italic; }
+    .ea-note { margin: 0; padding: 12px 20px 16px; font-size: 12px; color: #64748b; line-height: 1.55; }
+    .ea-note code { background: #f1f5f9; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; color: #334155; }
+
+    @media (max-width: 720px) {
+        .ea-kpi-grid { grid-template-columns: 1fr; }
+        .ea-filter { flex-direction: column; align-items: stretch; }
+    }
+    @media print {
+        .ea-filter, .ea-head-actions, .app-sidebar, header { display: none !important; }
+        .ea-kpi-card, .ea-card { box-shadow: none; border-color: #cbd5e1; break-inside: avoid; }
+    }
+</style>
+
+</body>
+</html>
