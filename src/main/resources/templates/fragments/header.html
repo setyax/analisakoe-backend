@@ -65,28 +65,38 @@
         var listUrl = bell.getAttribute('data-list-url');
 
         var loginUrl = listUrl.substring(0, listUrl.indexOf('/ui/')) + '/ui/login';
+        var failures = 0;
+        var timer = null;
 
         function refreshNotif() {
             fetch(listUrl + '/api/list', { headers: { 'Accept': 'application/json' } })
                 .then(function(r) {
                     if (r.redirected || r.status === 401 || r.status === 403) {
+                        // Sesi habis: hentikan polling & arahkan ke login (sekali saja)
+                        if (timer) clearInterval(timer);
                         window.location.href = loginUrl;
                         return null;
                     }
                     return r.ok ? r.json() : null;
                 })
                 .then(function(d) {
+                    failures = 0;
                     if (!d || d.error) return;
                     var badge = document.getElementById('notifBadge');
                     var n = d.unread || 0;
                     if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.hidden = false; }
                     else { badge.hidden = true; }
                 })
-                .catch(function() { /* abaikan error polling sementara */ });
+                .catch(function() {
+                    // Respons non-JSON (mis. halaman error HTML) = sesi kemungkinan habis.
+                    // Setelah 3 kegagalan berturut-turut, hentikan polling agar tidak
+                    // membanjiri log ContextFilter tiap 30 detik.
+                    if (++failures >= 3 && timer) clearInterval(timer);
+                });
         }
 
         refreshNotif();
-        setInterval(refreshNotif, 30000);
+        timer = setInterval(refreshNotif, 30000);
     })();
     </script>
 </header>
