@@ -38,6 +38,7 @@ public class UiCompanyCopyWizardController {
         this.context = context;
     }
 
+    @Transactional
     @GetMapping
     public String page(HttpSession session, Model model) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
