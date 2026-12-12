@@ -278,6 +278,229 @@ String sqlPr = "SELECT h.id, h.doc_no, h.doc_date FROM pur.purchase_request_hdr 
     }
 
     // ============================================================
+    // EDIT FORM (hanya status DRAFT)
+    // ============================================================
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable Long id, HttpSession session, Model model,
+                           RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        Long tenantId = context.tenantId();
+        Long compId = context.companyId();
+
+        List<Object[]> hdr = em.createNativeQuery(
+                "SELECT doc_no, doc_date, due_date, remarks, pr_id, status FROM pur.rfq_hdr " +
+                "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+            .setParameter("id", id).setParameter("tenantId", tenantId)
+            .setParameter("compId", compId).getResultList();
+        if (hdr.isEmpty()) {
+            ra.addFlashAttribute("error", "RFQ tidak ditemukan.");
+            return "redirect:/ui/purchasing/rfq";
+        }
+        Object[] h = hdr.get(0);
+        if (!"DRAFT".equals(String.valueOf(h[5]))) {
+            ra.addFlashAttribute("error", "Hanya RFQ berstatus DRAFT yang bisa diedit.");
+            return "redirect:/ui/purchasing/rfq/" + id;
+        }
+
+        model.addAttribute("user", user);
+        model.addAttribute("pageTitle", "Edit RFQ " + h[0]);
+        model.addAttribute("menus", menuService.buildTreeForUser(user.getPermissions()));
+        model.addAttribute("isEdit", true);
+        model.addAttribute("rfqId", id);
+        model.addAttribute("rfqDocNo", String.valueOf(h[0]));
+        model.addAttribute("rfqDate", h[1]);
+        model.addAttribute("rfqDueDate", h[2]);
+        model.addAttribute("rfqRemarks", h[3] == null ? "" : String.valueOf(h[3]));
+        model.addAttribute("rfqPrId", h[4] == null ? null : String.valueOf(h[4]));
+        fillCommonFormData(model, tenantId, compId);
+
+        List<Map<String, Object>> details = new ArrayList<>();
+        for (Object[] row : (List<Object[]>) em.createNativeQuery(
+                "SELECT d.item_id, i.code, i.name, d.qty, d.uom_id, u.code " +
+                "FROM pur.rfq_dtl d JOIN md.item i ON i.id = d.item_id " +
+                "LEFT JOIN md.uom u ON u.id = d.uom_id " +
+                "WHERE d.header_id = :id ORDER BY d.id")
+            .setParameter("id", id).getResultList()) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("itemId", String.valueOf(row[0])); m.put("itemCode", String.valueOf(row[1]));
+            m.put("itemName", String.valueOf(row[2])); m.put("qty", row[3]);
+            m.put("uomId", String.valueOf(row[4])); m.put("uomCode", row[5] == null ? "" : String.valueOf(row[5]));
+            details.add(m);
+        }
+        model.addAttribute("rfqDetails", details);
+
+        java.util.Set<String> selSup = new java.util.HashSet<>();
+        for (Object sup : (List<?>) em.createNativeQuery(
+                "SELECT supplier_id FROM pur.rfq_supplier WHERE rfq_id = :id")
+            .setParameter("id", id).getResultList()) {
+            selSup.add(String.valueOf(sup));
+        }
+        model.addAttribute("selectedSupplierIds", selSup);
+
+        return "ui/purchasing/rfq_form";
+    }
+
+    /** Data umum form RFQ: daftar PR, item, UOM, supplier milik tenant/company aktif. */
+    private void fillCommonFormData(Model model, Long tenantId, Long compId) {
+        model.addAttribute("today", LocalDate.now());
+        List<Map<String, Object>> prs = new ArrayList<>();
+        String sqlPr = "SELECT h.id, h.doc_no, h.doc_date FROM pur.purchase_request_hdr h " +
+               "WHERE h.tenant_id = :tenantId AND h.company_id = :companyId AND h.status = 'CONFIRMED' " +
+               "AND NOT EXISTS (SELECT 1 FROM pur.purchase_order_hdr po " +
+               "WHERE po.pr_id = h.id AND po.tenant_id = :tenantId AND po.company_id = :companyId) " +
+               "ORDER BY h.id DESC";
+        for (Object[] row : (List<Object[]>) em.createNativeQuery(sqlPr)
+                .setParameter("tenantId", tenantId)
+                .setParameter("companyId", compId)
+                .getResultList()) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", row[0]);
+            m.put("docNo", row[1]);
+            m.put("docDate", row[2]);
+            prs.add(m);
+        }
+        model.addAttribute("prs", prs);
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Object[] row : (List<Object[]>) em.createNativeQuery(
+                "SELECT id, code, name FROM md.item " +
+                "WHERE tenant_id = :tenantId AND company_id = :companyId AND deleted_at IS NULL ORDER BY name")
+                .setParameter("tenantId", tenantId)
+                .setParameter("companyId", compId)
+                .getResultList()) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", row[0]); m.put("code", row[1]); m.put("name", row[2]);
+            items.add(m);
+        }
+        model.addAttribute("items", items);
+
+        List<Map<String, Object>> uoms = new ArrayList<>();
+        for (Object[] row : (List<Object[]>) em.createNativeQuery(
+                "SELECT id, code FROM md.uom WHERE tenant_id = :tenantId ORDER BY code")
+                .setParameter("tenantId", tenantId)
+                .getResultList()) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", row[0]); m.put("code", row[1]);
+            uoms.add(m);
+        }
+        model.addAttribute("uoms", uoms);
+
+        List<Map<String, Object>> suppliers = new ArrayList<>();
+        for (Object[] row : (List<Object[]>) em.createNativeQuery(
+                "SELECT id, name FROM md.supplier " +
+                "WHERE tenant_id = :tenantId AND company_id = :companyId AND status = 'ACTIVE' ORDER BY name")
+                .setParameter("tenantId", tenantId)
+                .setParameter("companyId", compId)
+                .getResultList()) {
+            Map<String, Object> m = new HashMap<>();
+            m.put("id", row[0]); m.put("name", row[1]);
+            suppliers.add(m);
+        }
+        model.addAttribute("suppliers", suppliers);
+    }
+
+    // ============================================================
+    // UPDATE (hanya status DRAFT)
+    // ============================================================
+    @PostMapping("/{id}/update")
+    @Transactional
+    public String update(@PathVariable Long id,
+                         @RequestParam LocalDate docDate,
+                         @RequestParam(required = false) LocalDate dueDate,
+                         @RequestParam(required = false) String remarks,
+                         @RequestParam("itemId") List<Long> itemIds,
+                         @RequestParam("uomId") List<Long> uomIds,
+                         @RequestParam("qty") List<BigDecimal> qtys,
+                         @RequestParam(value = "supplierId", required = false) List<Long> supplierIds,
+                         HttpSession session,
+                         RedirectAttributes ra) {
+        Long tenantId = context.tenantId();
+        Long compId = context.companyId();
+        try {
+            String status = String.valueOf(em.createNativeQuery(
+                    "SELECT status FROM pur.rfq_hdr WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId)
+                .setParameter("compId", compId).getSingleResult());
+            if (!"DRAFT".equals(status))
+                throw new RuntimeException("Hanya RFQ berstatus DRAFT yang bisa diedit (immutability dokumen).");
+            if (supplierIds == null || supplierIds.isEmpty())
+                throw new RuntimeException("Pilih minimal 1 supplier.");
+            if (itemIds == null || itemIds.isEmpty())
+                throw new RuntimeException("Minimal 1 item harus ada.");
+
+            em.createNativeQuery(
+                "UPDATE pur.rfq_hdr SET doc_date = :docDate, due_date = :dueDate, remarks = :remarks " +
+                "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("docDate", docDate).setParameter("dueDate", dueDate)
+                .setParameter("remarks", remarks).setParameter("id", id)
+                .setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .executeUpdate();
+
+            // Detail & supplier dibangun ulang (DRAFT belum punya respons supplier)
+            em.createNativeQuery("DELETE FROM pur.rfq_dtl WHERE header_id = :id")
+                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery("DELETE FROM pur.rfq_supplier WHERE rfq_id = :id")
+                .setParameter("id", id).executeUpdate();
+
+            for (int i = 0; i < itemIds.size(); i++) {
+                if (qtys.get(i) == null || qtys.get(i).compareTo(BigDecimal.ZERO) <= 0) continue;
+                em.createNativeQuery(
+                    "INSERT INTO pur.rfq_dtl (header_id, item_id, uom_id, qty) VALUES (:hdr, :item, :uom, :qty)")
+                    .setParameter("hdr", id).setParameter("item", itemIds.get(i))
+                    .setParameter("uom", uomIds.get(i)).setParameter("qty", qtys.get(i))
+                    .executeUpdate();
+            }
+
+            for (Long supId : supplierIds) {
+                em.createNativeQuery(
+                    "INSERT INTO pur.rfq_supplier (rfq_id, supplier_id, status) VALUES (:rfq, :sup, 'PENDING')")
+                    .setParameter("rfq", id).setParameter("sup", supId).executeUpdate();
+            }
+
+            ra.addFlashAttribute("success", "RFQ berhasil diupdate.");
+        } catch (Exception e) {
+            Throwable root = e;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            ra.addFlashAttribute("error", root.getMessage());
+        }
+        return "redirect:/ui/purchasing/rfq/" + id;
+    }
+
+    // ============================================================
+    // DELETE (hanya status DRAFT)
+    // ============================================================
+    @PostMapping("/{id}/delete")
+    @Transactional
+    public String delete(@PathVariable Long id, RedirectAttributes ra) {
+        Long tenantId = context.tenantId();
+        Long compId = context.companyId();
+        try {
+            String status = String.valueOf(em.createNativeQuery(
+                    "SELECT status FROM pur.rfq_hdr WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId)
+                .setParameter("compId", compId).getSingleResult());
+            if (!"DRAFT".equals(status))
+                throw new RuntimeException("Hanya RFQ berstatus DRAFT yang bisa dihapus. Gunakan Void untuk dokumen lanjutan.");
+
+            em.createNativeQuery("DELETE FROM pur.rfq_supplier WHERE rfq_id = :id")
+                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery("DELETE FROM pur.rfq_dtl WHERE header_id = :id")
+                .setParameter("id", id).executeUpdate();
+            em.createNativeQuery(
+                "DELETE FROM pur.rfq_hdr WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+                .setParameter("id", id).setParameter("tenantId", tenantId)
+                .setParameter("compId", compId).executeUpdate();
+
+            ra.addFlashAttribute("success", "RFQ DRAFT berhasil dihapus.");
+        } catch (Exception e) {
+            Throwable root = e;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            ra.addFlashAttribute("error", root.getMessage());
+        }
+        return "redirect:/ui/purchasing/rfq";
+    }
+
+    // ============================================================
     // DETAIL (INPUT HARGA & APPROVAL)
     // ============================================================
     @GetMapping("/{id}")
