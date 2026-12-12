@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import id.analisakoe.context.ContextService;
 
 import id.analisakoe.core.menu.MenuService;
+import id.analisakoe.fin.service.AnomalyDetectionService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
@@ -28,9 +29,11 @@ public class UiFiscalPeriodController {
     private EntityManager em;
 
     private final MenuService menuService;
+    private final AnomalyDetectionService anomalyService;
 
-    public UiFiscalPeriodController(MenuService menuService) {
+    public UiFiscalPeriodController(MenuService menuService, AnomalyDetectionService anomalyService) {
         this.menuService = menuService;
+        this.anomalyService = anomalyService;
     }
 
     @GetMapping
@@ -93,6 +96,18 @@ public class UiFiscalPeriodController {
     public String close(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
         try {
+            // CLOSING GATE (SAP Audit Management): periode tidak boleh ditutup
+            // selama masih ada temuan anomali ber-severity CRITICAL.
+            long criticalCount = anomalyService.detectAll().stream()
+                .flatMap(s -> s.findings().stream())
+                .filter(f -> "CRITICAL".equals(f.severity()))
+                .count();
+            if (criticalCount > 0) {
+                throw new RuntimeException("Penutupan periode ditolak: masih ada " + criticalCount
+                    + " temuan anomali ber-severity CRITICAL. Buka halaman Anomali Data, perbaiki "
+                    + "atau tandai temuan (RESOLVED/FALSE_POSITIVE) terlebih dahulu.");
+            }
+
             em.createNativeQuery("UPDATE fin.fiscal_period SET status='CLOSED', closed_at=now(), closed_by=:uid "
               + "WHERE id=:id AND tenant_id=:tenantId AND company_id=:compId")
               .setParameter("uid", user.getId()).setParameter("id", id)
