@@ -52,34 +52,30 @@ public class UiThreeWayMatchController {
         String sql = "SELECT po.id, po.doc_no, po.doc_date, s.name AS supplier_name, " +
                      "po.status AS po_status, " +
                      "COALESCE((SELECT SUM(pod.qty) FROM pur.purchase_order_dtl pod " +
-                     "  WHERE pod.header_id = po.id AND pod.tenant_id = :tenantId AND pod.company_id = :companyId), 0) AS total_po, " +
+                     "  WHERE pod.header_id = po.id), 0) AS total_po, " +
                      "COALESCE((SELECT SUM(gd.qty_received) FROM pur.grn_dtl gd " +
                      "  JOIN pur.grn_hdr gh ON gh.id = gd.header_id " +
                      "  WHERE gh.po_id = po.id " +
                      "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
-                     "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
                      "    AND UPPER(TRIM(gh.status)) <> 'VOID'), 0) AS total_grn, " +
                      "COALESCE((SELECT SUM(pid.qty) FROM pur.purchase_invoice_dtl pid " +
                      "  JOIN pur.purchase_invoice_hdr pih ON pih.id = pid.header_id " +
                      "  JOIN pur.grn_hdr gh ON gh.id = pih.grn_id " +
                      "  WHERE gh.po_id = po.id " +
                      "    AND pih.tenant_id = :tenantId AND pih.company_id = :companyId " +
-                     "    AND pid.tenant_id = :tenantId AND pid.company_id = :companyId " +
                      "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
                      "    AND UPPER(TRIM(pih.status)) <> 'VOID'), 0) AS total_inv, " +
                      "(SELECT COUNT(DISTINCT pod.uom_id) FROM pur.purchase_order_dtl pod " +
-                     "  WHERE pod.header_id = po.id AND pod.tenant_id = :tenantId AND pod.company_id = :companyId) AS uom_count, " +
+                     "  WHERE pod.header_id = po.id) AS uom_count, " +
                      "(SELECT MIN(u2.code) FROM pur.purchase_order_dtl pod JOIN md.uom u2 ON u2.id = pod.uom_id " +
-                     "  WHERE pod.header_id = po.id AND pod.tenant_id = :tenantId AND pod.company_id = :companyId) AS uom_code, " +
+                     "  WHERE pod.header_id = po.id) AS uom_code, " +
                      "(SELECT COUNT(DISTINCT gd.uom_id) FROM pur.grn_dtl gd JOIN pur.grn_hdr gh2 ON gh2.id = gd.header_id " +
                      "  WHERE gh2.po_id = po.id " +
                      "    AND gh2.tenant_id = :tenantId AND gh2.company_id = :companyId " +
-                     "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
                      "    AND UPPER(TRIM(gh2.status)) <> 'VOID') AS grn_uom_count, " +
                      "(SELECT MIN(u3.code) FROM pur.grn_dtl gd JOIN pur.grn_hdr gh2 ON gh2.id = gd.header_id JOIN md.uom u3 ON u3.id = gd.uom_id " +
                      "  WHERE gh2.po_id = po.id " +
                      "    AND gh2.tenant_id = :tenantId AND gh2.company_id = :companyId " +
-                     "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
                      "    AND UPPER(TRIM(gh2.status)) <> 'VOID') AS grn_uom_code " +
                      "FROM pur.purchase_order_hdr po " +
                      "LEFT JOIN md.supplier s ON s.id = po.supplier_id AND s.tenant_id = :tenantId AND s.company_id = :companyId " +
@@ -181,14 +177,12 @@ if (poQty.compareTo(BigDecimal.ZERO) == 0) {
              "  WHERE gh.po_id = :poId " +
              "    AND gd.item_id = pod.item_id AND gd.uom_id = pod.uom_id " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
-             "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
              "    AND UPPER(TRIM(gh.status)) <> 'VOID'), 0) AS grn_qty, " +
              "COALESCE((SELECT MIN(u2.code) FROM pur.grn_dtl gd " +
              "  JOIN pur.grn_hdr gh ON gh.id = gd.header_id JOIN md.uom u2 ON u2.id = gd.uom_id " +
              "  WHERE gh.po_id = :poId " +
              "    AND gd.item_id = pod.item_id AND gd.uom_id = pod.uom_id " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
-             "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
              "    AND UPPER(TRIM(gh.status)) <> 'VOID'), '-') AS grn_uom, " +
              "COALESCE((SELECT SUM(pid.qty) FROM pur.purchase_invoice_dtl pid " +
              "  JOIN pur.purchase_invoice_hdr pih ON pih.id = pid.header_id " +
@@ -197,9 +191,8 @@ if (poQty.compareTo(BigDecimal.ZERO) == 0) {
              "    AND pid.item_id = pod.item_id " +
              "    AND COALESCE(pid.uom_id, (SELECT gd2.uom_id FROM pur.grn_dtl gd2 " +
              "      WHERE gd2.header_id = pih.grn_id AND gd2.item_id = pid.item_id " +
-             "        AND gd2.tenant_id = :tenantId AND gd2.company_id = :companyId LIMIT 1)) = pod.uom_id " +
+             "        LIMIT 1)) = pod.uom_id " +
              "    AND pih.tenant_id = :tenantId AND pih.company_id = :companyId " +
-             "    AND pid.tenant_id = :tenantId AND pid.company_id = :companyId " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
              "    AND UPPER(TRIM(pih.status)) <> 'VOID'), 0) AS inv_qty, " +
              "COALESCE((SELECT SUM(pid.qty) FROM pur.purchase_invoice_dtl pid " +
@@ -209,9 +202,8 @@ if (poQty.compareTo(BigDecimal.ZERO) == 0) {
              "    AND pid.item_id = pod.item_id " +
              "    AND COALESCE(pid.uom_id, (SELECT gd2.uom_id FROM pur.grn_dtl gd2 " +
              "      WHERE gd2.header_id = pih.grn_id AND gd2.item_id = pid.item_id " +
-             "        AND gd2.tenant_id = :tenantId AND gd2.company_id = :companyId LIMIT 1)) <> pod.uom_id " +
+             "        LIMIT 1)) <> pod.uom_id " +
              "    AND pih.tenant_id = :tenantId AND pih.company_id = :companyId " +
-             "    AND pid.tenant_id = :tenantId AND pid.company_id = :companyId " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
              "    AND UPPER(TRIM(pih.status)) <> 'VOID'), 0) AS inv_other_qty, " +
              "(SELECT MIN(u4.code) FROM pur.purchase_invoice_dtl pid " +
@@ -222,9 +214,8 @@ if (poQty.compareTo(BigDecimal.ZERO) == 0) {
              "    AND pid.item_id = pod.item_id " +
              "    AND COALESCE(pid.uom_id, (SELECT gd2.uom_id FROM pur.grn_dtl gd2 " +
              "      WHERE gd2.header_id = pih.grn_id AND gd2.item_id = pid.item_id " +
-             "        AND gd2.tenant_id = :tenantId AND gd2.company_id = :companyId LIMIT 1)) <> pod.uom_id " +
+             "        LIMIT 1)) <> pod.uom_id " +
              "    AND pih.tenant_id = :tenantId AND pih.company_id = :companyId " +
-             "    AND pid.tenant_id = :tenantId AND pid.company_id = :companyId " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
              "    AND UPPER(TRIM(pih.status)) <> 'VOID') AS inv_other_uom, " +
              "COALESCE((SELECT SUM(gd.qty_received) FROM pur.grn_dtl gd " +
@@ -232,20 +223,17 @@ if (poQty.compareTo(BigDecimal.ZERO) == 0) {
              "  WHERE gh.po_id = :poId " +
              "    AND gd.item_id = pod.item_id AND gd.uom_id <> pod.uom_id " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
-             "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
              "    AND UPPER(TRIM(gh.status)) <> 'VOID'), 0) AS grn_other_qty, " +
              "(SELECT MIN(u3.code) FROM pur.grn_dtl gd " +
              "  JOIN pur.grn_hdr gh ON gh.id = gd.header_id JOIN md.uom u3 ON u3.id = gd.uom_id " +
              "  WHERE gh.po_id = :poId " +
              "    AND gd.item_id = pod.item_id AND gd.uom_id <> pod.uom_id " +
              "    AND gh.tenant_id = :tenantId AND gh.company_id = :companyId " +
-             "    AND gd.tenant_id = :tenantId AND gd.company_id = :companyId " +
              "    AND UPPER(TRIM(gh.status)) <> 'VOID') AS grn_other_uom " +
              "FROM pur.purchase_order_dtl pod " +
              "JOIN md.item i ON i.id = pod.item_id AND i.tenant_id = :tenantId AND i.company_id = :companyId " +
-             "JOIN md.uom u ON u.id = pod.uom_id AND u.tenant_id = :tenantId AND u.company_id = :companyId " +
+             "JOIN md.uom u ON u.id = pod.uom_id AND u.tenant_id = :tenantId " +
              "WHERE pod.header_id = :poId " +
-             "  AND pod.tenant_id = :tenantId AND pod.company_id = :companyId " +
              "GROUP BY pod.item_id, i.code, i.name, pod.uom_id, u.code " +
              "ORDER BY pod.item_id, pod.uom_id";
 
