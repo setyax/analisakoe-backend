@@ -44,6 +44,9 @@ public class AnomalyDetectionService {
         sections.add(deliveryOrderSoStatusMismatch(tenantId, companyId));
         sections.add(salesInvoiceMismatch(tenantId, companyId));
         sections.add(purchaseInvoiceMismatch(tenantId, companyId));
+        sections.add(grnAndApInvoiceWithoutJournal(tenantId, companyId));
+        sections.add(duplicateVendorInvoices(tenantId, companyId));
+        sections.add(negativeOrOrphanStockBalance(tenantId, companyId));
         return sections;
     }
 
@@ -225,6 +228,127 @@ public class AnomalyDetectionService {
         }
         return new Section("PI_HEADER_DETAIL_MISMATCH", "Purchase Invoice header vs detail tidak cocok", "HIGH",
             "Total header purchase invoice harus sama dengan jumlah total detail.", findings);
+    }
+
+    /**
+     * CRITICAL: dokumen GRN (CONFIRMED/POSTED) dan AP Invoice (POSTED)
+     * yang belum memiliki jurnal terkait di fin.journal_hdr.
+     * GRN -> jurnal MM GRN dengan ref_type/ref_id atau remarks mengandung doc_no.
+     * AP Invoice -> jurnal MM AP_INVOICE dengan ref_type/ref_id atau remarks.
+     */
+    private Section grnAndApInvoiceWithoutJournal(Long tenantId, Long companyId) {
+        List<Finding> findings = new ArrayList<>();
+
+        String grnSql =
+            "SELECT g.id, g.doc_no, g.doc_date::text, g.status, " +
+            "       (SELECT count(*) FROM fin.journal_hdr j " +
+            "         WHERE j.tenant_id=g.tenant_id AND j.company_id=g.company_id " +
+            "           AND j.journal_type='GRN' AND j.status='POSTED' " +
+            "           AND ((j.ref_type='GRN' AND j.ref_id=g.id) OR j.remarks LIKE '%'||g.doc_no||'%')) as jcount " +
+            "FROM pur.grn_hdr g " +
+            "WHERE g.tenant_id=:tenantId AND g.company_id=:compId " +
+            "  AND g.status IN ('CONFIRMED','POSTED') " +
+            "  AND (SELECT count(*) FROM fin.journal_hdr j " +
+            "        WHERE j.tenant_id=g.tenant_id AND j.company_id=g.company_id " +
+            "          AND j.journal_type='GRN' AND j.status='POSTED' " +
+            "          AND ((j.ref_type='GRN' AND j.ref_id=g.id) OR j.remarks LIKE '%'||g.doc_no||'%')) = 0 " +
+            "ORDER BY g.id DESC";
+        List<Object[]> rows = em.createNativeQuery(grnSql)
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId).getResultList();
+        for (Object[] r : rows) {
+            findings.add(new Finding("CRITICAL", "MM", "GRN", r[0], str(r[1]),
+                "GRN " + str(r[1]) + " tanggal " + str(r[2]) + " status " + str(r[3])
+                    + " belum memiliki jurnal GRN (persediaan/GR-IR) — nilai stok & GR-IR tidak tercatat di buku besar.",
+                "/ui/purchasing/grn/" + r[0] + "/view"));
+        }
+
+        String apSql =
+            "SELECT h.id, h.doc_no, h.invoice_date::text, h.total_amount::text, " +
+            "       (SELECT count(*) FROM fin.journal_hdr j " +
+            "         WHERE j.tenant_id=h.tenant_id AND j.company_id=h.company_id " +
+            "           AND j.journal_type='AP_INVOICE' AND j.status='POSTED' " +
+            "           AND ((j.ref_type='AP_INVOICE' AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) as jcount " +
+            "FROM pur.purchase_invoice_hdr h " +
+            "WHERE h.tenant_id=:tenantId AND h.company_id=:compId AND h.status='POSTED' " +
+            "  AND (SELECT count(*) FROM fin.journal_hdr j " +
+            "        WHERE j.tenant_id=h.tenant_id AND j.company_id=h.company_id " +
+            "          AND j.journal_type='AP_INVOICE' AND j.status='POSTED' " +
+            "          AND ((j.ref_type='AP_INVOICE' AND j.ref_id=h.id) OR j.remarks LIKE '%'||h.doc_no||'%')) = 0 " +
+            "ORDER BY h.id DESC";
+        rows = em.createNativeQuery(apSql)
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId).getResultList();
+        for (Object[] r : rows) {
+            findings.add(new Finding("CRITICAL", "FI", "AP_INVOICE", r[0], str(r[1]),
+                "AP Invoice " + str(r[1]) + " tanggal " + str(r[2]) + " POSTED amount=" + str(r[3])
+                    + " belum memiliki jurnal AP_INVOICE (GR-IR/hutang) — hutang usaha tidak tercatat di buku besar.",
+                "/ui/purchasing/invoices/" + r[0] + "/view"));
+        }
+
+        return new Section("DOC_POSTED_NO_JOURNAL", "GRN / AP Invoice POSTED tanpa jurnal", "CRITICAL",
+            "Dokumen GRN CONFIRMED/POSTED dan AP Invoice POSTED wajib menghasilkan jurnal posting otomatis (OBYC) ke buku besar.", findings);
+    }
+
+    /**
+     * HIGH: potensi tagihan ganda (double invoice) — purchase_invoice_hdr
+     * aktif (DRAFT/POSTED, tanpa VOID/CANCELLED) dengan supplier_id +
+     * total_amount identik dalam selisih tanggal <= 7 hari.
+     */
+    private Section duplicateVendorInvoices(Long tenantId, Long companyId) {
+        String sql =
+            "SELECT a.id, a.doc_no, a.supplier_invoice_no, a.invoice_date::text, a.total_amount::text, s.name, b.id, b.doc_no, b.invoice_date::text " +
+            "FROM pur.purchase_invoice_hdr a " +
+            "JOIN pur.purchase_invoice_hdr b " +
+            "  ON b.tenant_id=a.tenant_id AND b.company_id=a.company_id " +
+            " AND b.id > a.id " +
+            " AND b.supplier_id = a.supplier_id " +
+            " AND ABS(b.total_amount - a.total_amount) < 0.01 " +
+            " AND ABS(b.invoice_date - a.invoice_date) <= 7 " +
+            " AND b.status NOT IN ('VOID','CANCELLED') " +
+            "LEFT JOIN md.supplier s ON s.tenant_id=a.tenant_id AND s.company_id=a.company_id AND s.id=a.supplier_id " +
+            "WHERE a.tenant_id=:tenantId AND a.company_id=:compId " +
+            "  AND a.status NOT IN ('VOID','CANCELLED') " +
+            "ORDER BY a.supplier_id, a.invoice_date, a.id";
+        List<Object[]> rows = em.createNativeQuery(sql)
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId).getResultList();
+        List<Finding> findings = new ArrayList<>();
+        for (Object[] r : rows) {
+            findings.add(new Finding("HIGH", "PUR", "AP_INVOICE", r[0], str(r[1]),
+                "Tagihan ganda terdeteksi: " + str(r[1]) + " (no. faktur supplier " + str(r[2]) + ", tgl " + str(r[3])
+                    + ", amount=" + str(r[4]) + ", supplier " + str(r[5]) + ") mirip dengan " + str(r[7])
+                    + " (tgl " + str(r[8]) + ") — selisih tanggal <= 7 hari, supplier & total identik.",
+                "/ui/purchasing/invoices/" + r[0] + "/view"));
+        }
+        return new Section("DUPLICATE_VENDOR_INVOICE", "Potensi tagihan ganda supplier", "HIGH",
+            "Purchase invoice aktif dengan supplier dan total identik dalam rentang <= 7 hari berpotensi double posting hutang.", findings);
+    }
+
+    /**
+     * HIGH: anomali saldo stok — qty < 0, atau qty = 0 tapi total_value <> 0.
+     * inv.stock_balance tidak punya company_id: isolasi company dilakukan
+     * lewat join md.warehouse (tenant_id AND company_id).
+     */
+    private Section negativeOrOrphanStockBalance(Long tenantId, Long companyId) {
+        String sql =
+            "SELECT sb.id, sb.item_id::text, i.code, i.name, w.code, w.name, " +
+            "       sb.qty::text, sb.total_value::text, sb.avg_cost::text " +
+            "FROM inv.stock_balance sb " +
+            "JOIN md.warehouse w ON w.tenant_id=sb.tenant_id AND w.id=sb.warehouse_id " +
+            "LEFT JOIN md.item i ON i.tenant_id=sb.tenant_id AND i.id=sb.item_id " +
+            "WHERE sb.tenant_id=:tenantId AND w.company_id=:compId " +
+            "  AND (sb.qty < 0 OR (sb.qty = 0 AND sb.total_value <> 0)) " +
+            "ORDER BY sb.id DESC";
+        List<Object[]> rows = em.createNativeQuery(sql)
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId).getResultList();
+        List<Finding> findings = new ArrayList<>();
+        for (Object[] r : rows) {
+            findings.add(new Finding("HIGH", "INV", "STOCK_BALANCE", r[0], str(r[2]),
+                "Saldo stok item " + str(r[2]) + " (" + str(r[3]) + ") di warehouse " + str(r[4]) + " (" + str(r[5]) + "):"
+                    + " qty=" + str(r[6]) + ", total_value=" + str(r[7]) + ", avg_cost=" + str(r[8])
+                    + " — qty negatif atau qty 0 tapi nilai sisa.",
+                "/ui/inventory/stock-balance"));
+        }
+        return new Section("STOCK_BALANCE_ANOMALY", "Saldo stok negatif / nilai yatim", "HIGH",
+            "Saldo stok tidak boleh qty negatif, dan qty 0 harus berarti nilai 0 — keduanya menandakan transaksi stok/kalkulasi biaya yang bermasalah.", findings);
     }
 
     private static String str(Object o) {
