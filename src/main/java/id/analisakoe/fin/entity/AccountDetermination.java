@@ -11,7 +11,7 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "account_determination", schema = "fin",
        uniqueConstraints = @UniqueConstraint(name = "uq_account_determination",
-           columnNames = {"tenant_id", "company_id", "trx_key", "account_role"}))
+           columnNames = {"tenant_id", "company_id", "trx_key", "account_role", "valuation_class"}))
 public class AccountDetermination {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,6 +38,10 @@ public class AccountDetermination {
     /** Kode COA milik tenant+company yang sama (FK ke fin.chart_of_account). */
     @Column(name = "account_code", nullable = false, length = 30)
     private String accountCode;
+
+    /** Valuation Class (ala SAP OBYC): item spesifik; DEFAULT = fallback. */
+    @Column(name = "valuation_class", nullable = false, length = 30)
+    private String valuationClass = "DEFAULT";
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
@@ -77,6 +81,8 @@ public class AccountDetermination {
     public void setAccountRole(String v) { this.accountRole = v; }
     public String getAccountCode() { return accountCode; }
     public void setAccountCode(String v) { this.accountCode = v; }
+    public String getValuationClass() { return valuationClass; }
+    public void setValuationClass(String v) { this.valuationClass = v; }
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean v) { this.isActive = v; }
     public OffsetDateTime getCreatedAt() { return createdAt; }

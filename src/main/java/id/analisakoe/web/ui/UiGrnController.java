@@ -346,7 +346,8 @@ public class UiGrnController {
             // ============================================================
 
             // === 4. Proses Inventory (Stock IN) + Hitung Total Value ===
-            BigDecimal totalValue = BigDecimal.ZERO;
+            java.util.Map<String, BigDecimal> valueByClass = new java.util.HashMap<>();
+        BigDecimal totalValue = BigDecimal.ZERO;
             for (Object[] d : details) {
                 Long itemId = ((Number) d[0]).longValue();
                 Long uomId = ((Number) d[1]).longValue();
@@ -362,23 +363,29 @@ public class UiGrnController {
                 inventoryService.stockIn(itemId, 1L, qtyBase, costBase,
                     grnDate, "GRN", id, grnNo, "Penerimaan dari GRN " + grnNo);
 
+                // Kelompokkan nilai per valuation_class item (ala SAP OBYC)
+                String vc = itemValuationClass(grnTenant, itemId);
+                valueByClass.merge(vc, qtyBase.multiply(costBase), BigDecimal::add);
                 totalValue = totalValue.add(qtyBase.multiply(costBase));
             }
 
             // === 5. Buat Jurnal Otomatis (account determination OBYC) ===
-            //    Debit:  INVENTORY (Persediaan Barang Dagang)
-            //    Credit: GR_IR_CLEARING (bukan Hutang Usaha — hutang proper baru saat PI)
+            //    Per valuation class: Debit INVENTORY(vc) / Credit GR_IR_CLEARING(vc)
             if (totalValue.compareTo(BigDecimal.ZERO) > 0) {
-                List<JournalLine> lines = List.of(
-                    new JournalLine(
-                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "INVENTORY"),
-                        totalValue, BigDecimal.ZERO,
-                        "Penerimaan barang " + grnNo),
-                    new JournalLine(
-                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "GR_IR_CLEARING"),
-                        BigDecimal.ZERO, totalValue,
-                        "GR/IR Clearing " + grnNo)
-                );
+                java.util.List<JournalLine> lines = new java.util.ArrayList<>();
+                for (var e : valueByClass.entrySet()) {
+                    String vc = e.getKey();
+                    BigDecimal v = e.getValue();
+                    if (v.compareTo(BigDecimal.ZERO) <= 0) continue;
+                    lines.add(new JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "INVENTORY", vc),
+                        v, BigDecimal.ZERO,
+                        "Penerimaan barang " + grnNo + " (VC " + vc + ")"));
+                    lines.add(new JournalLine(
+                        accDet.resolveAccountCode(grnTenant, grnCompany, "GRN", "GR_IR_CLEARING", vc),
+                        BigDecimal.ZERO, v,
+                        "GR/IR Clearing " + grnNo + " (VC " + vc + ")"));
+                }
                 journalService.createJournal(grnTenant, grnCompany, grnDate, "GRN",
                     "Auto journal dari GRN [" + grnNo + "]", lines);
             }
@@ -456,6 +463,7 @@ public class UiGrnController {
             throw new IllegalStateException("GRN tidak mempunyai detail untuk reversal.");
         }
 
+        java.util.Map<String, BigDecimal> valueByClass = new java.util.HashMap<>();
         BigDecimal totalValue = BigDecimal.ZERO;
 
         // Stock OUT hanya dilakukan di sini. Tidak ada OUT kedua dari GrnService.
@@ -480,23 +488,30 @@ public class UiGrnController {
                 "Reversal unconfirm GRN " + grnNo
             );
 
+            // Kelompokkan nilai per valuation_class item (ala SAP OBYC)
+            String vcRev = itemValuationClass(grnTenant, itemId);
+            valueByClass.merge(vcRev, qtyBase.multiply(costBase), BigDecimal::add);
             totalValue = totalValue.add(qtyBase.multiply(costBase));
         }
 
-        // Jurnal pembalik: Debit GR/IR, Kredit Persediaan.
+        // Jurnal pembalik per valuation class: Debit GR/IR, Kredit Persediaan.
         if (totalValue.compareTo(BigDecimal.ZERO) > 0) {
-            List<JournalService.JournalLine> lines = List.of(
-                new JournalService.JournalLine(
-                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "GR_IR_CLEARING"),
-                    totalValue, BigDecimal.ZERO,
-                    "Reversal GR/IR dari unconfirm " + grnNo
-                ),
-                new JournalService.JournalLine(
-                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "INVENTORY"),
-                    BigDecimal.ZERO, totalValue,
-                    "Reversal persediaan dari unconfirm " + grnNo
-                )
-            );
+            java.util.List<JournalService.JournalLine> lines = new java.util.ArrayList<>();
+            for (var e : valueByClass.entrySet()) {
+                String vc = e.getKey();
+                BigDecimal v = e.getValue();
+                if (v.compareTo(BigDecimal.ZERO) <= 0) continue;
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "GR_IR_CLEARING", vc),
+                    v, BigDecimal.ZERO,
+                    "Reversal GR/IR dari unconfirm " + grnNo + " (VC " + vc + ")"
+                ));
+                lines.add(new JournalService.JournalLine(
+                    accDet.resolveAccountCode(grnTenant, grnCompany, "GRN_REVERSAL", "INVENTORY", vc),
+                    BigDecimal.ZERO, v,
+                    "Reversal persediaan dari unconfirm " + grnNo + " (VC " + vc + ")"
+                ));
+            }
 
             journalService.createJournal(
                 grnTenant, grnCompany, grnDate,
@@ -570,6 +585,7 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
                 .setParameter("tenantId", context.tenantId()).setParameter("compId", context.companyId())
                 .getResultList();
 
+            java.util.Map<String, BigDecimal> valueByClass = new java.util.HashMap<>();
             BigDecimal totalValue = BigDecimal.ZERO;
             for (Object[] d : details) {
                 Long itemId = ((Number) d[0]).longValue();
@@ -720,6 +736,16 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
             list.add(err);
         }
         return list;
+    }
+
+    /** Valuation class milik item (fallback DEFAULT). */
+    private String itemValuationClass(Long tenantId, Long itemId) {
+        Object v = em.createNativeQuery(
+                "SELECT COALESCE(valuation_class, 'DEFAULT') FROM md.item " +
+                "WHERE id = :id AND tenant_id = :tenantId")
+            .setParameter("id", itemId).setParameter("tenantId", tenantId)
+            .getResultList().stream().findFirst().orElse(null);
+        return v == null ? "DEFAULT" : String.valueOf(v);
     }
 
     private String rootMessage(Throwable t) {

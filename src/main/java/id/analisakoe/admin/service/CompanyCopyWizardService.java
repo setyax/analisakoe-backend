@@ -172,9 +172,9 @@ public class CompanyCopyWizardService {
             if (opt.accountDetermination()) {
                 switchCompany(tenantId, sourceCompanyId);
                 List<Object[]> srcAccDet = em.createNativeQuery(
-                        "SELECT module, trx_key, account_role, account_code " +
+                        "SELECT module, trx_key, account_role, account_code, valuation_class " +
                         "FROM fin.account_determination WHERE tenant_id = :tenantId AND company_id = :compId " +
-                        "AND is_active = true ORDER BY module, trx_key, account_role")
+                        "AND is_active = true ORDER BY module, trx_key, account_role, valuation_class")
                     .setParameter("tenantId", tenantId).setParameter("compId", sourceCompanyId)
                     .getResultList();
 
@@ -194,12 +194,13 @@ public class CompanyCopyWizardService {
                     if (!codeToNewId.containsKey(accountCode)) { accDetSkipped++; continue; }
                     em.createNativeQuery(
                             "INSERT INTO fin.account_determination " +
-                            "(tenant_id, company_id, module, trx_key, account_role, account_code, is_active, created_by) " +
-                            "VALUES (:tenantId, :compId, :module, :trxKey, :role, :code, true, :userId) " +
-                            "ON CONFLICT (tenant_id, company_id, trx_key, account_role) DO NOTHING")
+                            "(tenant_id, company_id, module, trx_key, account_role, valuation_class, account_code, is_active, created_by) " +
+                            "VALUES (:tenantId, :compId, :module, :trxKey, :role, :vc, :code, true, :userId) " +
+                            "ON CONFLICT (tenant_id, company_id, trx_key, account_role, valuation_class) DO NOTHING")
                         .setParameter("tenantId", tenantId).setParameter("compId", targetCompanyId)
                         .setParameter("module", r[0]).setParameter("trxKey", r[1])
                         .setParameter("role", r[2]).setParameter("code", accountCode)
+                        .setParameter("vc", r[4] == null ? "DEFAULT" : String.valueOf(r[4]))
                         .setParameter("userId", userId)
                         .executeUpdate();
                     accDetCopied++;

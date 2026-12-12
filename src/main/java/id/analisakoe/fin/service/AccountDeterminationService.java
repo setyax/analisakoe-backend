@@ -9,6 +9,8 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
  * Automatic Account Determination (seting ala SAP OBYC).
  * Menerjemahkan (trx_key, account_role) -> kode COA per tenant/company.
@@ -40,28 +42,68 @@ public class AccountDeterminationService {
      */
     @Transactional(readOnly = true)
     public String resolveAccountCode(Long tenantId, Long companyId, String trxKey, String accountRole) {
+        return resolveAccountCode(tenantId, companyId, trxKey, accountRole, "DEFAULT");
+    }
+
+    /**
+     * Overload dengan Valuation Class (ala SAP OBYC/VKOA):
+     * cari mapping dengan valuation_class spesifik lebih dulu; bila tidak
+     * ada, fallback otomatis ke 'DEFAULT'. Tetap fail-safe bila keduanya
+     * tidak dikonfigurasi.
+     */
+    @Transactional(readOnly = true)
+    public String resolveAccountCode(Long tenantId, Long companyId, String trxKey,
+                                     String accountRole, String valuationClass) {
         if (tenantId == null || companyId == null)
             throw new BusinessException("Account determination: tenant/company belum aktif.");
         if (trxKey == null || trxKey.isBlank() || accountRole == null || accountRole.isBlank())
             throw new BusinessException("Account determination: trxKey dan accountRole wajib diisi (event "
                 + trxKey + "/" + accountRole + ").");
+        String vc = (valuationClass == null || valuationClass.isBlank()) ? "DEFAULT" : valuationClass;
 
-        AccountDetermination det = accDetRepo
-            .findByTenantIdAndCompanyIdAndTrxKeyAndAccountRoleAndIsActiveTrue(tenantId, companyId, trxKey, accountRole)
-            .orElseThrow(() -> new BusinessException(
-                "Seting account determination belum ada untuk event " + trxKey
-                + " role " + accountRole + " (company " + companyId
-                + "). Lengkapi di menu Account Determination sebelum posting."));
+        // 1) Mapping spesifik untuk valuation class ini
+        List<?> exact = em.createNativeQuery(
+                "SELECT account_code FROM fin.account_determination " +
+                "WHERE tenant_id = :tenantId AND company_id = :compId AND trx_key = :trxKey " +
+                "AND account_role = :role AND valuation_class = :vc AND is_active = true")
+            .setParameter("tenantId", tenantId).setParameter("compId", companyId)
+            .setParameter("trxKey", trxKey).setParameter("role", accountRole)
+            .setParameter("vc", vc).getResultList();
+
+        String code;
+        if (!exact.isEmpty()) {
+            code = String.valueOf(exact.get(0));
+        } else {
+            if ("DEFAULT".equals(vc))
+                throw new BusinessException(
+                    "Seting account determination belum ada untuk event " + trxKey
+                    + " role " + accountRole + " (company " + companyId
+                    + "). Lengkapi di menu Account Determination sebelum posting.");
+            // 2) Fallback ke DEFAULT
+            List<?> fallback = em.createNativeQuery(
+                    "SELECT account_code FROM fin.account_determination " +
+                    "WHERE tenant_id = :tenantId AND company_id = :compId AND trx_key = :trxKey " +
+                    "AND account_role = :role AND valuation_class = 'DEFAULT' AND is_active = true")
+                .setParameter("tenantId", tenantId).setParameter("compId", companyId)
+                .setParameter("trxKey", trxKey).setParameter("role", accountRole)
+                .getResultList();
+            if (fallback.isEmpty())
+                throw new BusinessException(
+                    "Seting account determination belum ada untuk event " + trxKey
+                    + " role " + accountRole + " valuation class " + vc + " (dan tidak ada fallback DEFAULT)"
+                    + " (company " + companyId + "). Lengkapi di menu Account Determination sebelum posting.");
+            code = String.valueOf(fallback.get(0));
+        }
 
         // COA harus aktif, bukan header, dan milik tenant/company yang sama
         // (aturan yang sama dengan validasi baris jurnal di JournalService).
         coaRepo.findByTenantIdAndCompanyIdAndCodeAndStatusAndIsHeaderFalse(
-                tenantId, companyId, det.getAccountCode(), "ACTIVE")
+                tenantId, companyId, code, "ACTIVE")
             .orElseThrow(() -> new BusinessException(
-                "COA " + det.getAccountCode() + " (" + trxKey + "/" + accountRole
+                "COA " + code + " (" + trxKey + "/" + accountRole + "/" + vc
                 + ") tidak ditemukan/aktif untuk company " + companyId + "."));
 
-        return det.getAccountCode();
+        return code;
     }
 
     /**
@@ -140,12 +182,12 @@ public class AccountDeterminationService {
 
         String sql =
             "INSERT INTO fin.account_determination " +
-            "(tenant_id, company_id, module, trx_key, account_role, account_code, created_by) " +
-            "SELECT :tenantId, :companyId, m.module, m.trx_key, m.account_role, m.account_code, :userId " +
+            "(tenant_id, company_id, module, trx_key, account_role, account_code, valuation_class, created_by) " +
+            "SELECT :tenantId, :companyId, m.module, m.trx_key, m.account_role, m.account_code, 'DEFAULT', :userId " +
             "FROM (VALUES " + values + ") AS m(module, trx_key, account_role, account_code) " +
             "JOIN fin.chart_of_account c ON c.tenant_id = :tenantId AND c.company_id = :companyId " +
             " AND c.code = m.account_code AND c.status = 'ACTIVE' AND c.is_header = false " +
-            "ON CONFLICT (tenant_id, company_id, trx_key, account_role) DO NOTHING";
+            "ON CONFLICT (tenant_id, company_id, trx_key, account_role, valuation_class) DO NOTHING";
 
         return em.createNativeQuery(sql)
             .setParameter("tenantId", tenantId)

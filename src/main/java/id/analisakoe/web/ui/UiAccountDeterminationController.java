@@ -60,7 +60,7 @@ public class UiAccountDeterminationController {
         StringBuilder sql = new StringBuilder(
             "SELECT ad.id, ad.module, ad.trx_key, ad.account_role, " +
             "       COALESCE(ad.account_code,'-'), COALESCE(c.name,'(belum dipetakan)'), " +
-            "       ad.is_active " +
+            "       ad.is_active, ad.valuation_class " +
             "FROM fin.account_determination ad " +
             "LEFT JOIN fin.chart_of_account c " +
             "       ON c.tenant_id = ad.tenant_id AND c.company_id = ad.company_id " +
@@ -69,7 +69,7 @@ public class UiAccountDeterminationController {
         if (module != null && !module.isBlank()) {
             sql.append("AND ad.module = :module ");
         }
-        sql.append("ORDER BY ad.module, ad.trx_key, ad.account_role");
+        sql.append("ORDER BY ad.module, ad.trx_key, ad.valuation_class, ad.account_role");
 
         var q = em.createNativeQuery(sql.toString())
             .setParameter("tenantId", tenantId)
@@ -132,6 +132,78 @@ public class UiAccountDeterminationController {
         } catch (Exception e) {
             ra.addFlashAttribute("error", "Gagal simpan: " + rootMessage(e));
         }
+        return "redirect:/ui/finance/account-determination";
+    }
+
+    /** Tambah aturan spesifik (valuation class) — upsert pada kunci unik 5 kolom. */
+    @Transactional
+    @PostMapping("/add")
+    public String addRule(@RequestParam String module,
+                          @RequestParam String trxKey,
+                          @RequestParam String accountRole,
+                          @RequestParam String valuationClass,
+                          @RequestParam String accountCode,
+                          HttpSession session, RedirectAttributes ra) {
+        SessionUser user = (SessionUser) session.getAttribute(SessionInterceptor.SESSION_USER);
+        Long tenantId = context.tenantId();
+        Long compId = context.companyId();
+        try {
+            String mod = module.trim().toUpperCase();
+            String vc = valuationClass.trim().toUpperCase();
+            if (!List.of("FI", "MM", "SD", "HR").contains(mod))
+                throw new IllegalStateException("Module harus FI/MM/SD/HR.");
+            if (trxKey.isBlank() || accountRole.isBlank())
+                throw new IllegalStateException("Event (trx_key) dan role wajib diisi.");
+            if (vc.isBlank()) vc = "DEFAULT";
+
+            // Validasi COA: ada, aktif, bukan header, milik tenant/company aktif
+            List<?> coa = em.createNativeQuery(
+                    "SELECT is_header, status FROM fin.chart_of_account " +
+                    "WHERE tenant_id = :tenantId AND company_id = :compId AND code = :code")
+                .setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .setParameter("code", accountCode).getResultList();
+            if (coa.isEmpty())
+                throw new IllegalStateException("COA " + accountCode + " tidak ditemukan di company ini.");
+            Object[] row = (Object[]) coa.get(0);
+            if (Boolean.TRUE.equals(row[0]))
+                throw new IllegalStateException("COA " + accountCode + " adalah akun header — tidak boleh dipakai posting.");
+            if (!"ACTIVE".equals(String.valueOf(row[1])))
+                throw new IllegalStateException("COA " + accountCode + " tidak aktif.");
+
+            em.createNativeQuery(
+                    "INSERT INTO fin.account_determination " +
+                    "(tenant_id, company_id, module, trx_key, account_role, valuation_class, account_code, is_active, created_by) " +
+                    "VALUES (:tenantId, :compId, :module, :trxKey, :role, :vc, :code, true, :userId) " +
+                    "ON CONFLICT (tenant_id, company_id, trx_key, account_role, valuation_class) DO UPDATE SET " +
+                    "module = EXCLUDED.module, account_code = EXCLUDED.account_code, " +
+                    "is_active = true, updated_by = :userId, updated_at = now()")
+                .setParameter("tenantId", tenantId).setParameter("compId", compId)
+                .setParameter("module", mod).setParameter("trxKey", trxKey.trim())
+                .setParameter("role", accountRole.trim()).setParameter("vc", vc)
+                .setParameter("code", accountCode)
+                .setParameter("userId", user != null ? user.getId() : null)
+                .executeUpdate();
+
+            ra.addFlashAttribute("success", "Aturan " + mod + "/" + trxKey + "/" + accountRole
+                + " (VC " + vc + ") tersimpan.");
+        } catch (Exception e) {
+            ra.addFlashAttribute("error", "Gagal simpan aturan: " + rootMessage(e));
+        }
+        return "redirect:/ui/finance/account-determination";
+    }
+
+    /** Nonaktifkan aturan (is_active = false) agar resolusi fallback ke DEFAULT. */
+    @Transactional
+    @PostMapping("/{id}/deactivate")
+    public String deactivate(@PathVariable Long id, RedirectAttributes ra) {
+        int updated = em.createNativeQuery(
+                "UPDATE fin.account_determination SET is_active = false, updated_at = now() " +
+                "WHERE id = :id AND tenant_id = :tenantId AND company_id = :compId")
+            .setParameter("id", id).setParameter("tenantId", context.tenantId())
+            .setParameter("compId", context.companyId())
+            .executeUpdate();
+        ra.addFlashAttribute(updated > 0 ? "success" : "error",
+            updated > 0 ? "Aturan dinonaktifkan (fallback ke DEFAULT aktif)." : "Aturan tidak ditemukan.");
         return "redirect:/ui/finance/account-determination";
     }
 

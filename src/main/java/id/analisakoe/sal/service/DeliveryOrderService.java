@@ -378,13 +378,25 @@ public class DeliveryOrderService {
                 .setParameter("giId", giId).getSingleResult()).longValue();
             if (existing == 0) {
                 String note = "HPP " + giDocNo + " dari DO " + docNo;
-                journalService.createJournal(tenantId, compId, docDate, "COGS", note, java.util.List.of(
-                    new id.analisakoe.fin.service.JournalService.JournalLine(
-                        accDet.resolveAccountCode(tenantId, compId, "COGS", "COGS"),
-                        giCost, BigDecimal.ZERO, "HPP " + giDocNo),
-                    new id.analisakoe.fin.service.JournalService.JournalLine(
-                        accDet.resolveAccountCode(tenantId, compId, "COGS", "INVENTORY"),
-                        BigDecimal.ZERO, giCost, "Persediaan keluar " + giDocNo)));
+                // Grouping HPP per valuation_class item (ala SAP OBYC)
+                java.util.List<id.analisakoe.fin.service.JournalService.JournalLine> cogsLines = new java.util.ArrayList<>();
+                for (Object[] g : (List<Object[]>) em.createNativeQuery(
+                        "SELECT COALESCE(i.valuation_class, 'DEFAULT'), SUM(m.total_cost) " +
+                        "FROM inv.stock_movement m JOIN md.item i ON i.id = m.item_id AND i.tenant_id = m.tenant_id " +
+                        "WHERE m.tenant_id = :t AND m.reference_type = 'DO_GI' AND m.reference_id = :giId " +
+                        "AND m.direction = 'OUT' GROUP BY 1 ORDER BY 1")
+                    .setParameter("t", tenantId).setParameter("giId", giId).getResultList()) {
+                    String vc = String.valueOf(g[0]);
+                    BigDecimal vcCost = new BigDecimal(g[1].toString());
+                    if (vcCost.compareTo(BigDecimal.ZERO) <= 0) continue;
+                    cogsLines.add(new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS", "COGS", vc),
+                        vcCost, BigDecimal.ZERO, "HPP " + giDocNo + " (VC " + vc + ")"));
+                    cogsLines.add(new id.analisakoe.fin.service.JournalService.JournalLine(
+                        accDet.resolveAccountCode(tenantId, compId, "COGS", "INVENTORY", vc),
+                        BigDecimal.ZERO, vcCost, "Persediaan keluar " + giDocNo + " (VC " + vc + ")"));
+                }
+                journalService.createJournal(tenantId, compId, docDate, "COGS", note, cogsLines);
                 em.createNativeQuery(
                     "UPDATE fin.journal_hdr SET ref_type = 'DO_GI', ref_id = :giId " +
                     "WHERE id = (SELECT id FROM fin.journal_hdr WHERE journal_type = 'COGS' AND remarks = :note ORDER BY id DESC LIMIT 1)")
@@ -510,16 +522,27 @@ public class DeliveryOrderService {
         Long soId = h[2] == null ? null : ((Number) h[2]).longValue();
         if (soId != null) updateSOStatus(soId);
 
-        // Jurnal pembalik HPP: Debit INVENTORY / Kredit COGS
+        // Jurnal pembalik HPP per valuation class: Debit INVENTORY / Kredit COGS
         if (reversedTotal.compareTo(BigDecimal.ZERO) > 0) {
+            java.util.List<id.analisakoe.fin.service.JournalService.JournalLine> revLines = new java.util.ArrayList<>();
+            for (Object[] g : (List<Object[]>) em.createNativeQuery(
+                    "SELECT COALESCE(i.valuation_class, 'DEFAULT'), SUM(m.total_cost) " +
+                    "FROM inv.stock_movement m JOIN md.item i ON i.id = m.item_id AND i.tenant_id = m.tenant_id " +
+                    "WHERE m.tenant_id = :t AND m.reference_type = 'DO_GI_REVERSAL' AND m.reference_id = :rid " +
+                    "AND m.direction = 'IN' GROUP BY 1 ORDER BY 1")
+                .setParameter("t", tenantId).setParameter("rid", reversalId).getResultList()) {
+                String vc = String.valueOf(g[0]);
+                BigDecimal vcCost = new BigDecimal(g[1].toString());
+                if (vcCost.compareTo(BigDecimal.ZERO) <= 0) continue;
+                revLines.add(new id.analisakoe.fin.service.JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "INVENTORY", vc),
+                    vcCost, BigDecimal.ZERO, "Persediaan kembali " + reversalDocNo + " (VC " + vc + ")"));
+                revLines.add(new id.analisakoe.fin.service.JournalService.JournalLine(
+                    accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "COGS", vc),
+                    BigDecimal.ZERO, vcCost, "HPP dibalik " + reversalDocNo + " (VC " + vc + ")"));
+            }
             journalService.createJournal(tenantId, compId, reversalDate, "COGS_REVERSAL",
-                "Pembalik HPP reversal " + originalDocNo + " untuk DO " + doNo, java.util.List.of(
-                    new id.analisakoe.fin.service.JournalService.JournalLine(
-                        accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "INVENTORY"),
-                        reversedTotal, BigDecimal.ZERO, "Persediaan kembali " + reversalDocNo),
-                    new id.analisakoe.fin.service.JournalService.JournalLine(
-                        accDet.resolveAccountCode(tenantId, compId, "COGS_REVERSAL", "COGS"),
-                        BigDecimal.ZERO, reversedTotal, "HPP dibalik " + reversalDocNo)));
+                "Pembalik HPP reversal " + originalDocNo + " untuk DO " + doNo, revLines);
         }
         return reversalDocNo;
     }

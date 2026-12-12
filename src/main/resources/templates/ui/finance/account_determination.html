@@ -11,9 +11,12 @@
                 <div style="display:flex;justify-content:space-between;margin-bottom:20px;">
                     <h3 style="margin:0;">Account Determination (OBYC)</h3>
                     <form data-ui-mutate th:action="@{/ui/finance/account-determination/generate-defaults}" method="post"
-                          onsubmit="return confirm('Generate semua mapping default yang belum ada untuk perusahaan aktif?');">
+                          onsubmit="return confirm('Generate semua mapping default yang belum ada untuk perusahaan aktif?');"
+                          style="display:inline;">
                         <button data-ui-mutate type="submit" style="background:#16a34a;color:white;border:none;padding:8px 15px;border-radius:4px;font-weight:bold;cursor:pointer;">⚡ Generate Default Mapping</button>
                     </form>
+                    <button type="button" onclick="document.getElementById('addRuleModal').showModal()"
+                            style="background:#7c3aed;color:white;border:none;padding:8px 15px;border-radius:4px;font-weight:bold;cursor:pointer;margin-left:8px;">+ Tambah Aturan Spesifik</button>
                 </div>
 
                 <div th:if="${success}" style="background:#dcfce7;border:1px solid #16a34a;color:#14532d;padding:10px;border-radius:6px;margin-bottom:15px;" th:text="${success}"></div>
@@ -35,6 +38,10 @@
                     }
                 </style>
 
+                <p style="margin:0 0 14px 0; color:#64748b; font-size:12px;">
+                    💡 Aturan dengan <b>Valuation Class</b> spesifik dipakai lebih dulu; bila tidak ada, sistem fallback otomatis ke <b>DEFAULT</b> (ala SAP OBYC).
+                </p>
+
                 <!-- Filter per modul -->
                 <div style="margin-bottom:15px;display:flex;gap:8px;align-items:center;">
                     <span style="font-weight:bold;color:#64748b;">Modul:</span>
@@ -49,10 +56,11 @@
                 <table data-erp-list class="erp-table accdet-table" style="width:100%;border-collapse:collapse;table-layout:fixed;">
                     <thead><tr style="background:#1e293b;color:white;text-align:left;">
                         <th style="width:64px;">MODUL</th>
-                        <th style="width:190px;">EVENT (TRX_KEY)</th>
-                        <th style="width:150px;">ROLE</th>
+                        <th style="width:170px;">EVENT (TRX_KEY)</th>
+                        <th style="width:140px;">ROLE</th>
+                        <th style="width:110px;">VALUATION CLASS</th>
                         <th>AKUN SAAT INI</th>
-                        <th style="width:32%;">UBAH AKUN</th>
+                        <th style="width:28%;">UBAH AKUN</th>
                         <th style="width:76px;text-align:center;">STATUS</th>
                     </tr></thead>
                     <tbody>
@@ -69,6 +77,11 @@
                             </td>
                             <td style="font-family:monospace;" th:text="${it[2]}"></td>
                             <td style="font-family:monospace;font-weight:bold;" th:text="${it[3]}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:style="${it[7] == 'DEFAULT' ? 'background:#e2e8f0;color:#475569;' : 'background:#fde68a;color:#92400e;font-weight:bold;'}"
+                                      th:text="${it[7]}"></span>
+                            </td>
                             <td>
                                 <span style="font-family:monospace;font-weight:bold;color:#1d4ed8;" th:text="${it[4]}"></span>
                                 <span style="color:#64748b;font-size:12px;" th:text="${it[5]}"></span>
@@ -99,5 +112,39 @@
         </section>
     </main>
 </div>
+
+<!-- Modal Tambah Aturan Spesifik (Valuation Class) -->
+<dialog id="addRuleModal" style="border:none;border-radius:8px;padding:0;width:520px;max-width:92vw;">
+    <div style="display:flex;justify-content:space-between;align-items:center;background:#7c3aed;color:white;padding:10px 16px;border-radius:8px 8px 0 0;">
+        <strong>Tambah Aturan Spesifik (Valuation Class)</strong>
+        <button type="button" onclick="document.getElementById('addRuleModal').close()" style="background:transparent;color:white;border:none;font-size:18px;cursor:pointer;">✕</button>
+    </div>
+    <form data-ui-mutate th:action="@{/ui/finance/account-determination/add}" method="post" style="padding:16px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label style="font-size:13px;">Modul
+                <select name="module" required style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;">
+                    <option value="FI">FI</option><option value="MM">MM</option>
+                    <option value="SD">SD</option><option value="HR">HR</option>
+                </select>
+            </label>
+            <label style="font-size:13px;">Valuation Class
+                <input type="text" name="valuationClass" placeholder="mis. FERT, HALB, HAWA" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;">
+            </label>
+            <label style="font-size:13px;">Event (trx_key)
+                <input type="text" name="trxKey" required placeholder="mis. GRN, COGS" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;">
+            </label>
+            <label style="font-size:13px;">Role
+                <input type="text" name="accountRole" required placeholder="mis. INVENTORY, COGS" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;">
+            </label>
+        </div>
+        <label style="font-size:13px;display:block;margin-top:10px;">COA (kode akun)
+            <select name="accountCode" required style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;">
+                <option value="">-- pilih --</option>
+                <option th:each="coa : ${coas}" th:value="${coa[0]}" th:text="${coa[1]}"></option>
+            </select>
+        </label>
+        <button type="submit" style="margin-top:14px;width:100%;background:#7c3aed;color:white;border:none;padding:8px;border-radius:4px;cursor:pointer;font-weight:bold;">Simpan Aturan</button>
+    </form>
+</dialog>
 </body>
 </html>
