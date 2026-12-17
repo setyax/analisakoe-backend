@@ -694,9 +694,21 @@ public String voidGrn(@PathVariable Long id, RedirectAttributes ra) {
     }
 
     @GetMapping("/{id}/edit")
-    public String editGrn(@PathVariable Long id, RedirectAttributes ra) {
-        ra.addFlashAttribute("error", "Fitur Edit GRN belum tersedia.");
-        return "redirect:/ui/purchasing/grn";
+    @Transactional(readOnly = true)
+    public String editGrn(@PathVariable Long id, HttpSession session, Model model, RedirectAttributes ra) {
+        var grnOpt = repo.findByIdAndTenantIdAndCompanyId(id, context.tenantId(), context.companyId());
+        if (grnOpt.isEmpty()) {
+            ra.addFlashAttribute("error", "GRN tidak ditemukan.");
+            return "redirect:/ui/purchasing/grn";
+        }
+        if (!"DRAFT".equals(grnOpt.get().getStatus())) {
+            ra.addFlashAttribute("error", "Hanya GRN berstatus DRAFT yang bisa diedit.");
+            return "redirect:/ui/purchasing/grn";
+        }
+        // grn_view.html sudah menyediakan form update qty untuk DRAFT; pakai ulang tampilannya.
+        String view = viewGrn(id, session, model);
+        model.addAttribute("pageTitle", "Edit GRN");
+        return view;
     }
 
     /** Update qty diterima per baris detail (GRN DRAFT saja). */
